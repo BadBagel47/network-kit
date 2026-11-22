@@ -5,7 +5,7 @@
 // tests/compat/gameapi.mjs runs the previous release's game Worker against it.
 //
 // `store` is the admin page's main store (a Durable Object stub with fetch).
-export function gameApi(store) {
+export function gameApi(store, playtest = null) {
   const post = (path, body) => store.fetch(`https://store${path}`, { method: 'POST', body: JSON.stringify(body) });
   return {
     /** { open, reason, until, stopped, notices } for the game (its Worker's name); the game tells its network-kit version (F-074). */
@@ -30,7 +30,12 @@ export function gameApi(store) {
      * { ok: false, reason: 'too-many-rooms' } when the game has made too many
      * this hour, or this visitor (an address, IPv6 by /64) too many today.
      */
-    async roomCreated(game, visitor) {
+    async roomCreated(game, visitor, tester = null) {
+      // A room made in a browser with a working Playtest tester link is not counted (B-160, from 0.23).
+      if (tester && playtest) {
+        const res = await playtest.fetch('https://store/tester-valid', { method: 'POST', body: JSON.stringify({ token: String(tester) }) }).catch(() => null);
+        if ((await res?.json().catch(() => null))?.valid === true) return { ok: true, tester: true };
+      }
       return (await post('/room-created', { game: String(game), visitor: String(visitor ?? '') })).json();
     },
         /** An anonymous connection-quality summary from one of the game's pages (F-052). */

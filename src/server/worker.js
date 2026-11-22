@@ -203,11 +203,14 @@ export function createRoomServer(gameOptions = {}) {
   }
 
   /** { ok, reason } from the admin page's count of this game's new rooms (F-098), or null. */
-  async function roomCount(env, request) {
+  async function roomCount(env, request, tester = null) {
     const found = adminLink(env);
     if (!found?.api.roomCreated) return null;
+    // A Playtest tester link (B-160): the admin page does not count rooms made with one.
+    const pass = typeof tester === 'string' && /^pt_[A-Za-z0-9_.-]{20,100}$/.test(tester) ? tester : null;
     try {
-      return await found.api.roomCreated(found.link.game, visitorKey(request.headers.get('cf-connecting-ip')));
+      return await (pass ? found.api.roomCreated(found.link.game, visitorKey(request.headers.get('cf-connecting-ip')), pass)
+        : found.api.roomCreated(found.link.game, visitorKey(request.headers.get('cf-connecting-ip'))));
     } catch {
       return null;
     }
@@ -252,7 +255,7 @@ export function createRoomServer(gameOptions = {}) {
       // The admin page counts the game's new rooms across Worker instances (F-098);
       // the owner's game links are not counted. Fails open, like the status.
       if (!(status && !status.open) && !(await passValid(env, body.adminPass))) {
-        const counted = await roomCount(env, request);
+        const counted = await roomCount(env, request, body.tester);
         if (counted && counted.ok === false) return json({ error: counted.reason ?? 'too-many-rooms' }, 429, { ...cors, 'retry-after': '600' });
       }
       const made = await makeRoom(env, { settings: body.settings ?? {} });

@@ -671,6 +671,11 @@ export class PlaytestStore {
       const made = await pt.createTester(await body());
       return made.error ? json(made, 400) : json(made);
     }
+    if (path === '/tester-valid' && request.method === 'POST') {
+      // GameApi asks for a room's count (B-160): a working tester link, never Open test.
+      const t = await pt.testerFor((await body()).token, {});
+      return json({ valid: Boolean(t && !t.open) });
+    }
     if (path === '/testers/agent' && request.method === 'POST') {
       const made = await pt.createAgentTester(await body());
       return made.error ? json(made, made.error === 'too-many' ? 429 : 400) : json(made);

@@ -277,3 +277,16 @@ test('F-121: a control is found by its text, aria-label or a selector, never ins
   assert.equal(findControl(doc, '#pause', panel), icon);
   assert.equal(findControl(doc, 'Missing', panel), null);
 });
+
+test('B-160: the browser\'s tester link goes with a new room; nothing else does', async () => {
+  const { testerPass } = await import('../../src/client/admin-pass.js');
+  const kept = new Map();
+  const win = { localStorage: { getItem: (k) => kept.get(k) ?? null } };
+  assert.equal(testerPass(win), null);
+  kept.set('nk-playtest:tester', JSON.stringify('pt_abcdefgh.0123456789abcdefghijklmnopqrstuv'));
+  assert.equal(testerPass(win), 'pt_abcdefgh.0123456789abcdefghijklmnopqrstuv');
+  kept.set('nk-playtest:tester', JSON.stringify('pto_demo.key'));
+  assert.equal(testerPass(win), null, 'never an Open test token');
+  kept.set('nk-playtest:tester', 'not json');
+  assert.equal(testerPass(win), null);
+});

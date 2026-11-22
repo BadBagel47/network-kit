@@ -33,28 +33,31 @@
       <div class="muted" id="test-id"></div>
       <h2 id="test-title"></h2>
       <div id="script" class="script" hidden aria-label="Skript"></div>
-      <ol id="steps"></ol>
-      <button type="button" id="next-step">Nästa steg</button>
-      <div id="links" class="row"></div>
-      <div id="questions"></div>
-      <label>Övrigt (valfritt) <textarea id="extra" rows="3"></textarea></label>
-      <div class="row" role="group" aria-label="Resultat">
-        <button type="button" data-result="worked" aria-pressed="false">Fungerade</button>
-        <button type="button" data-result="partly" aria-pressed="false">Delvis</button>
-        <button type="button" data-result="failed" aria-pressed="false">Fungerade inte</button>
-      </div>
-      <div class="row">
-        <button type="button" id="shot">Skärmbild från spelet</button>
-        <button type="button" id="photo">Ta foto eller välj bild</button>
-        <input type="file" id="photo-file" accept="image/*" hidden>
-      </div>
-      <div id="thumbs" class="thumbs"></div>
-      <p id="test-note" class="warn" role="status"></p>
-      <div class="row">
-        <button type="button" id="send" class="go">Skicka</button>
-        <button type="button" id="restart">Börja om</button>
-        <button type="button" id="cancel">Avbryt</button>
-      </div>
+      <details id="manual" class="manual" open>
+        <summary>Gör testet för hand</summary>
+        <ol id="steps"></ol>
+        <button type="button" id="next-step">Nästa steg</button>
+        <div id="links" class="row"></div>
+        <div id="questions"></div>
+        <label>Övrigt (valfritt) <textarea id="extra" rows="3"></textarea></label>
+        <div class="row" role="group" aria-label="Resultat">
+          <button type="button" data-result="worked" aria-pressed="false">Fungerade</button>
+          <button type="button" data-result="partly" aria-pressed="false">Delvis</button>
+          <button type="button" data-result="failed" aria-pressed="false">Fungerade inte</button>
+        </div>
+        <div class="row">
+          <button type="button" id="shot">Skärmbild från spelet</button>
+          <button type="button" id="photo">Ta foto eller välj bild</button>
+          <input type="file" id="photo-file" accept="image/*" hidden>
+        </div>
+        <div id="thumbs" class="thumbs"></div>
+        <p id="test-note" class="warn" role="status"></p>
+        <div class="row">
+          <button type="button" id="send" class="go">Skicka</button>
+          <button type="button" id="restart">Börja om</button>
+          <button type="button" id="cancel">Avbryt</button>
+        </div>
+      </details>
     </section>
   </main>
   <script type="module" src="remote.js"></script>

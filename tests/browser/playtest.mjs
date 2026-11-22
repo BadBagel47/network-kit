@@ -95,6 +95,10 @@ try {
   assert.match(await game.locator('.nkp').innerText(), /T-3 · (rapporterad · )?skript/);
   const scriptStart = Date.now() - 1000; // the local store may keep earlier runs
   await game.getByRole('button', { name: /T-3/ }).click();
+  // Owner Q34: the script does the steps; doing it by hand is folded away under its own heading.
+  await game.locator('.nkp').getByText('Skriptet gör stegen själv.', { exact: false }).waitFor();
+  assert.equal(await game.locator('.nkp details.manual').evaluate((d) => d.open), false, 'the manual steps are folded');
+  if (process.env.SHOTS) await game.screenshot({ path: `${process.env.SHOTS}/script-test-view.png` });
   await game.locator('.nkp').getByRole('button', { name: 'Kör skriptet' }).click();
   await game.locator('.nkp').getByText('Does it look right?').waitFor();
   if (process.env.SHOTS) await game.screenshot({ path: `${process.env.SHOTS}/script-ask.png` });

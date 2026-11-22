@@ -189,6 +189,8 @@ const STYLE = `
 .nkp .script .ok::before { content: "✓ "; color: #7fd49a; }
 .nkp .script .bad::before { content: "✗ "; color: #ff7b72; }
 .nkp .script .ask { font-weight: 700; color: #ffcc33; }
+.nkp details.manual > summary { cursor: pointer; color: #a9b0d6; font-size: 13px; }
+.nkp details.manual > * + * { margin-top: 10px; }
 .nkp.strip { top: max(4px, env(safe-area-inset-top)) !important; left: 50% !important; transform: translateX(-50%); width: min(560px, calc(100vw - 8px));
   max-height: none !important; border-width: 1px; border-radius: 10px; background: rgba(16, 20, 42, .92); }
 .nkp.strip .line { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 10px; font-size: 13px; }
@@ -830,28 +832,35 @@ export class PlaytestPanel {
     body.append(this.el('div', {},
       this.el('div', { class: 'muted' }, `${item.id}${item.where ? ` · ${item.where}` : ''}`),
       this.el('strong', {}, item.title ?? item.id)));
-    if (this.scripted(item)) this.renderScript(body);
+    // A test with a script: the script does the steps; doing it by hand is folded away (owner Q34).
+    let manual = body;
+    if (this.scripted(item)) {
+      this.renderScript(body);
+      manual = this.el('details', { class: 'manual', ...(this.manualOpen ? { open: true } : {}), on: { toggle: (e) => { this.manualOpen = e.target.open; } } },
+        this.el('summary', {}, 'Gör testet för hand'));
+      body.append(manual);
+    }
     if (Array.isArray(item.steps) && item.steps.length) {
-      body.append(this.el('ol', {}, item.steps.map((s, i) => this.el('li', { class: i === this.run.step ? 'now' : null }, String(s)))));
+      manual.append(this.el('ol', {}, item.steps.map((s, i) => this.el('li', { class: i === this.run.step ? 'now' : null }, String(s)))));
       if (this.run.step < item.steps.length - 1) {
-        body.append(this.el('button', { type: 'button', on: { click: () => { this.run.step += 1; this.save(); this.render(); this.remoteState(); } } }, 'Nästa steg'));
+        manual.append(this.el('button', { type: 'button', on: { click: () => { this.run.step += 1; this.save(); this.render(); this.remoteState(); } } }, 'Nästa steg'));
       }
     }
     const links = Array.isArray(item.links) ? item.links : [];
     if (links.length) {
-      body.append(this.el('div', { class: 'row' }, links.map(([text, href]) => this.el('button', {
+      manual.append(this.el('div', { class: 'row' }, links.map(([text, href]) => this.el('button', {
         type: 'button', class: 'go', on: { click: () => this.go(href) },
       }, String(text)))));
     }
     questionsOf(item).forEach((q, i) => {
       const area = this.el('textarea', { rows: 2, on: { input: (e) => { this.run.answers[i] = e.target.value; this.save(); } } });
       area.value = this.run.answers[i] ?? '';
-      body.append(this.el('label', {}, q, area));
+      manual.append(this.el('label', {}, q, area));
     });
     const extra = this.el('textarea', { rows: 2, on: { input: (e) => { this.run.text = e.target.value; this.save(); } } });
     extra.value = this.run.text ?? '';
-    body.append(this.el('label', {}, 'Övrigt (valfritt)', extra));
-    body.append(this.el('div', { class: 'row', role: 'group', 'aria-label': 'Resultat' }, ['worked', 'partly', 'failed'].map((r) => this.el('button', {
+    manual.append(this.el('label', {}, 'Övrigt (valfritt)', extra));
+    manual.append(this.el('div', { class: 'row', role: 'group', 'aria-label': 'Resultat' }, ['worked', 'partly', 'failed'].map((r) => this.el('button', {
       type: 'button', 'aria-pressed': String(this.run.result === r), on: { click: () => { this.run.result = r; this.save(); this.render(); } },
     }, RESULT_TEXT[r]))));
     const thumbs = this.el('div', { class: 'thumbs' });
@@ -860,11 +869,11 @@ export class PlaytestPanel {
       thumbs.append(this.el('img', { src: url, alt: 'Bild som skickas med' }));
     }
     const file = this.el('input', { type: 'file', accept: 'image/*', hidden: true, on: { change: (e) => this.addFile(e.target.files?.[0]) } });
-    body.append(this.el('div', { class: 'row' },
+    manual.append(this.el('div', { class: 'row' },
       this.el('button', { type: 'button', on: { click: () => this.takeShot() } }, 'Ta skärmbild'),
       this.el('button', { type: 'button', on: { click: () => file.click() } }, 'Lägg till bild')), file, thumbs);
-    if (this.notice) body.append(this.el('p', { class: 'warn', role: 'status' }, this.notice));
-    body.append(this.el('div', { class: 'row' },
+    if (this.notice) manual.append(this.el('p', { class: 'warn', role: 'status' }, this.notice));
+    manual.append(this.el('div', { class: 'row' },
       this.el('button', { type: 'button', class: 'go', on: { click: () => this.send() } }, 'Skicka'),
       this.el('button', { type: 'button', on: { click: () => this.restart() } }, 'Börja om'),
       this.el('button', { type: 'button', on: { click: () => this.cancel() } }, 'Avbryt')));
@@ -1013,7 +1022,7 @@ export class PlaytestPanel {
     body.append(box);
     if (!run || run.state !== 'running') {
       box.append(this.el('button', { type: 'button', class: 'go', on: { click: () => this.startScript('panel') } }, 'Kör skriptet'),
-        this.el('p', { class: 'muted' }, 'Skriptet spelar testet själv, frågar dig bara det som behöver ögon och öron, och skickar resultatet.'));
+        this.el('p', { class: 'muted' }, 'Skriptet gör stegen själv. Du tittar på spelet och svarar när det frågar. Resultatet skickas av sig självt.'));
       return;
     }
     box.append(this.el('div', {}, this.el('b', {}, 'Skriptet körs'), run.current ? ` · ${run.current}` : ''));

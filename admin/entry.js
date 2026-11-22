@@ -17,7 +17,8 @@ export default worker;
 /** The entrypoint games call; its methods live in gameapi.js, which only ever grows (F-103). */
 export class GameApi extends WorkerEntrypoint {
   api() {
-    return gameApi(this.env.STORE.get(this.env.STORE.idFromName('main')));
+    const playtest = this.env.PLAYTEST ? this.env.PLAYTEST.get(this.env.PLAYTEST.idFromName('main')) : null;
+    return gameApi(this.env.STORE.get(this.env.STORE.idFromName('main')), playtest);
   }
 
   status(game, mode = null, version = null) { return this.api().status(game, mode, version); }
@@ -30,5 +31,5 @@ export class GameApi extends WorkerEntrypoint {
 
   measure(game, summary) { return this.api().measure(game, summary); }
 
-  roomCreated(game, visitor) { return this.api().roomCreated(game, visitor); }
+  roomCreated(game, visitor, tester = null) { return this.api().roomCreated(game, visitor, tester); }
 }

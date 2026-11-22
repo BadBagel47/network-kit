@@ -15,6 +15,7 @@ let thumbs = [];
 let photos = []; // ids of pictures taken here and already sent to the admin page
 let result = null;
 let sending = false;
+let manualFor = null; // the test whose manual part was last opened or folded
 
 const el = (tag, attrs = {}, ...children) => {
   const e = document.createElement(tag);
@@ -145,12 +146,18 @@ function render() {
 function renderScript(run) {
   const box = $('script');
   box.hidden = !run.script;
+  // A test with a script: the script does the steps; doing it by hand is folded away (owner Q34).
+  if (manualFor !== run.id) {
+    manualFor = run.id;
+    $('manual').open = !run.script;
+  }
+  $('manual').classList.toggle('folded', Boolean(run.script));
   if (!run.script) return box.replaceChildren();
   const sc = state.run.script;
   if (!sc || sc.state !== 'running') {
     box.replaceChildren(
       el('button', { type: 'button', class: 'go', on: { click: () => room.send({ t: 'run', id: run.id }) } }, 'Kör skriptet på spelet'),
-      el('p', { class: 'muted' }, 'Skriptet spelar testet på spelets enhet, frågar här det som behöver ögon och öron, och skickar resultatet.'));
+      el('p', { class: 'muted' }, 'Skriptet gör stegen själv på spelets enhet. Du tittar på spelet och svarar här när det frågar. Resultatet skickas av sig självt.'));
     return;
   }
   const parts = [el('div', {}, el('b', {}, 'Skriptet körs'), sc.current ? ` · ${sc.current}` : '')];

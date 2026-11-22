@@ -604,6 +604,13 @@ test('F-098, F-100: the admin page counts a game\'s new rooms across Worker inst
   assert.equal(res.status, 429);
   assert.equal((await res.json()).error, 'too-many-rooms');
   assert.equal(asked, '2001:db8:1:2::/64');
+  // B-160: a browser with a tester link sends it, and the Worker passes it on with the count.
+  let passed = null;
+  env.ADMIN.roomCreated = async (game, visitor, tester) => { passed = tester; return { ok: false, reason: 'too-many-rooms' }; };
+  await server.fetch(new Request('https://bricks.example/rooms', { method: 'POST', body: JSON.stringify({ tester: 'pt_abcdefgh.0123456789abcdefghijklmnopqrstuv' }) }), env);
+  assert.equal(passed, 'pt_abcdefgh.0123456789abcdefghijklmnopqrstuv');
+  await server.fetch(new Request('https://bricks.example/rooms', { method: 'POST', body: JSON.stringify({ tester: 'pto_demo.key' }) }), env);
+  assert.equal(passed, undefined, 'only a tester link, not Open test or anything else');
   // An admin page without the count (older) leaves the game as it was.
   delete env.ADMIN.roomCreated;
   env.ROOMS = { idFromName: (n) => n, get: () => ({ fetch: async () => Response.json({ code: 'ABCDEF', ownerKey: 'k', keys: {} }) }) };

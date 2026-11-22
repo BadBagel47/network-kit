@@ -22,7 +22,7 @@ import {
 const MAX_INCOMING_CHARS = 8 * 1024 * 1024;
 import { tabSession } from './tab.js';
 import { Measure } from './measure.js';
-import { adminPass } from './admin-pass.js';
+import { adminPass, testerPass } from './admin-pass.js';
 
 /** Where the kit's recording notice may sit (F-154), and how long its text shows. */
 export const RECORDING_CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
@@ -216,8 +216,12 @@ export class NetworkRoom {
       res = await fetch(apiBase(server, basePath), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        // The owner's admin pass, if this browser has one (F-058).
-        body: JSON.stringify({ settings: options.settings ?? {}, adminPass: options.adminPass ?? adminPass(options.window) ?? undefined }),
+        // The owner's admin pass, if this browser has one (F-058); a Playtest tester link (B-160).
+        body: JSON.stringify({
+          settings: options.settings ?? {},
+          adminPass: options.adminPass ?? adminPass(options.window) ?? undefined,
+          tester: testerPass(options.window) ?? undefined,
+        }),
       });
     } catch {
       throw new RoomError(0, 'network', 'Could not reach the server. Check your connection and try again.');

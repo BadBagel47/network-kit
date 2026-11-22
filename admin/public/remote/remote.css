@@ -44,3 +44,6 @@ button:active:not(:disabled), a:active { transform: translateY(1px); filter: bri
 .script .ok::before { content: "✓ "; color: var(--ok); }
 .script .bad::before { content: "✗ "; color: #ff7b72; }
 .script .ask { font-weight: 700; color: var(--warn); margin: 0; }
+details.manual > summary { cursor: pointer; color: var(--muted); margin: 4px 0; }
+details.manual:not(.folded) > summary { display: none; }
+details.manual > * + * { margin-top: 10px; }

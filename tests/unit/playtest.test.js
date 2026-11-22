@@ -186,6 +186,24 @@ test('F-121, owner Q30: the agent makes a tester link with the read key: a day a
   assert.equal((await ask({ game: 'demo', page: 'https://nk-demo.example/' })).status, 200, 'a new day');
 });
 
+test('B-160: a room made with a working tester link is not counted against the visitor\'s limit; Open test and revoked links are', async () => {
+  const { env, call } = setup();
+  const { gameApi } = await import('../../admin/gameapi.js');
+  const { ROOMS_PER_VISITOR_HOUR } = await import('../../admin/store.js');
+  const stub = (ns) => ns.get(ns.idFromName('main'));
+  const api = gameApi(stub(env.STORE), stub(env.PLAYTEST));
+  const cookie = `nk_admin=${await newSession(env)}`;
+  const made = await (await call('/api/testers', { method: 'POST', headers: { cookie }, body: JSON.stringify({ game: 'demo', label: 'iPad', hours: 24, page: 'https://demo.example/' }) })).json();
+  for (let i = 0; i < ROOMS_PER_VISITOR_HOUR + 3; i += 1) assert.deepEqual(await api.roomCreated('network-kit-demo', '1.2.3.4', made.token), { ok: true, tester: true });
+  assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4')).ok, true, 'the tester\'s rooms were not counted');
+  for (let i = 1; i < ROOMS_PER_VISITOR_HOUR; i += 1) await api.roomCreated('network-kit-demo', '1.2.3.4');
+  assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4')).ok, false, 'without a tester link the limit holds');
+  assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4', 'pt_made.up-secret-that-is-long-enough')).ok, false, 'a made-up link is counted');
+  await call(`/api/testers/${made.tester.id}`, { method: 'DELETE', headers: { cookie } });
+  assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4', made.token)).ok, false, 'a revoked link is counted');
+  assert.equal((await api.roomCreated('network-kit-demo', '5.6.7.8', made.token)).tester, undefined);
+});
+
 test('F-110, B-097: every open path refuses a stranger; no room is made without a tester link', async () => {
   const { env, call } = setup();
   let made = 0;

@@ -29,6 +29,19 @@ export function adminPass(win = globalThis.window) {
   return store?.getItem(KEY) ?? null;
 }
 
+/**
+ * The Playtest tester link this browser holds, if any (B-160): a room made with
+ * it is not counted against the per-visitor limit. Playtest keeps it as JSON.
+ */
+export function testerPass(win = globalThis.window) {
+  try {
+    const token = JSON.parse(storage(win)?.getItem('nk-playtest:tester') ?? 'null');
+    return typeof token === 'string' && /^pt_[A-Za-z0-9_-]{4,20}\.[A-Za-z0-9_-]{20,64}$/.test(token) ? token : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Forget the pass in this browser. */
 export function forgetAdminPass(win = globalThis.window) {
   storage(win)?.removeItem(KEY);
