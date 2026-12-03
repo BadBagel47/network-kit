@@ -64,9 +64,8 @@ jobs:
           echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID" >> "$GITHUB_ENV"
           vars=()
           if [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then vars=(--var "CF_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID"); fi
-          # The admin page also answers at nk-admin.trythis.one, the owner's domain on
-          # Cloudflare, so its firewall can protect it (F-098, owner 2026-11-19). The
-          # workers.dev address stays until no game uses it (docs/DEPRECATIONS.md).
+          # The admin page answers only at nk-admin.trythis.one, the owner's domain on
+          # Cloudflare, behind its firewall (F-098; its workers.dev address is closed, F-165).
           # The address (nk-admin.trythis.one) is attached from trythis-infra only (owner's decision
           # 2026-11-30, F-164): a deploy without --domain leaves existing custom domains as they are.
           # A brand-new Worker can fail with "This Worker does not exist on your account.

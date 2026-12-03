@@ -5,8 +5,10 @@
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "network-kit-admin",
   "main": "entry.js",
-  // Kept on while games use the workers.dev address; the owner's subdomain is added at deploy (F-098).
-  "workers_dev": true,
+  // Only at nk-admin.trythis.one, behind the domain's country rule (owner 2026-12-03, F-165);
+  // the address is attached from trythis-infra (F-164). Games reach it over the service binding.
+  "workers_dev": false,
+  "preview_urls": false,
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "public", "binding": "ASSETS" },
   "durable_objects": {
