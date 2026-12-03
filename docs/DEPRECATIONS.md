@@ -24,7 +24,7 @@ Checked at the 0.19.0 release (2026-11-20): nothing removed, nothing new marked;
 
 | What | Marked | Still used by | Remove when | Item |
 | --- | --- | --- | --- | --- |
-| The workers.dev addresses of the admin page and the demo (`network-kit-admin.l8p1.workers.dev`, `network-kit-demo.l8p1.workers.dev`); use nk-admin.trythis.one and nk-demo.trythis.one | 0.16.0 | the admin page's: Critical's `PLAYTEST_ADMIN` (Critical F-316, waiting for the owner). The demo's: nothing from 0.23 (network-kit's own uses moved, the demo's `workers_dev: false`, F-165 step 1, owner's decision 2026-12-03) | the admin page's when Critical has published its F-316 (F-165 step 3) | F-165 |
+| The workers.dev addresses of the admin page and the demo (`network-kit-admin.l8p1.workers.dev`, `network-kit-demo.l8p1.workers.dev`); use nk-admin.trythis.one and nk-demo.trythis.one | 0.16.0 | the admin page's: nothing known (2026-12-03: Critical moved its `PLAYTEST_ADMIN` to nk-admin.trythis.one, Critical F-316; Buzzy never used it). The demo's: nothing from 0.23 (network-kit's own uses moved, the demo's `workers_dev: false`, F-165 step 1, owner's decision 2026-12-03) | the admin page's now (F-165 step 3, waiting for the owner's "Kör") | F-165 |
 | The `gate` option of `createRoomServer` (use `admin`) | 0.15.1 | no game known; check before removing | 1.0, or earlier when no copy uses it | – |
 | Stored rooms of shape 1 (`STATE_DROPPED`) | 0.2.0 | nothing | already closed; keep the entry | – |
 
