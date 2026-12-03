@@ -218,8 +218,10 @@ deploy() {
   done
   return 1
 }
-deploy --domain mygame.trythis.one
+deploy
 ```
+
+**Addresses (owner's decision 2026-11-30, network-kit F-164).** A game's address under trythis.one (or another of the owner's domains) is attached from the repository trythis-infra only, after the owner's yes; a game's deploy never attaches addresses (no `--domain`, no `routes` in its wrangler config), and the shared deploy token will lose the right to do so. A deploy without them leaves an address already attached as it is. For a new or changed address, tell the owner, who has it added from trythis-infra. Set `"workers_dev": false` (and `"preview_urls": false`) in a game's wrangler config unless its workers.dev address is still needed: a workers.dev address is outside trythis.one's country rule.
 
 ## 3. Concepts
 

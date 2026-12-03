@@ -21,6 +21,7 @@ Affects: games that use Playtest and want scripted tests (take 0.23.0 and add `r
 - Fixed (B-160, owner Q35): a room made in a browser with a working Playtest tester link is not counted against the per-visitor limit for new rooms, so repeated script runs are not refused. The client sends the tester link with `NetworkRoom.create`; the game's Worker passes it to `GameApi.roomCreated(game, visitor, tester)` (a new optional argument; older game Workers and admin pages keep working); Open test is counted as before.
 - New (owner Q29): a start address, the game's page with `?playtest=<id>&kor`, runs that test's script at once in a browser with a tester link; `kor` leaves the address, so a reload does not run it again.
 - New (owner Q30): tester links made by the agent: the workflow *Playtest link* asks the admin page (`POST /playtest/v1/tester`, with the read key) for a link that lasts a day at most, is marked *Från agenten* under Testarlänkar and can be revoked there, at most 10 a game a day; the link (with a test id also a start address) is sealed for the agent before it reaches the repository. The workflow *Playtest reports* can read the preview admin page too (`where: preview`). The sealing is shared in `scripts/seal.mjs`.
+- Changed (F-164, owner's decision 2026-11-30): network-kit's own deploys (admin page, demo, preview) no longer attach their trythis.one addresses; the addresses are attached from trythis-infra only and stay as they are. The guide (section 2, Deploying the Worker) tells games to do the same.
 
 ## 0.22.0 (2026-11-21)
 

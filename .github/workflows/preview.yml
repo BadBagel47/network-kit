@@ -76,8 +76,10 @@ jobs:
           }
           vars=()
           if [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then vars=(--var "CF_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID"); fi
-          # The admin page first: the demo is bound to it.
-          deploy --config admin/wrangler.preview.jsonc "${vars[@]}" --domain nk-admin-preview.trythis.one
+          # The admin page first: the demo is bound to it. Their addresses (nk-admin-preview and
+          # nk-demo-preview.trythis.one) are attached from trythis-infra only (owner's decision
+          # 2026-11-30, F-164); a deploy without --domain leaves them as they are.
+          deploy --config admin/wrangler.preview.jsonc "${vars[@]}"
           if [ -n "$NK_ADMIN_PREVIEW_LOGIN_PASSWORD" ]; then
             printf '%s' "$NK_ADMIN_PREVIEW_LOGIN_PASSWORD" | npx wrangler secret put ADMIN_PASSWORD --config admin/wrangler.preview.jsonc
           else
@@ -89,7 +91,7 @@ jobs:
           READ_KEY=$(printf 'network-kit playtest read preview\n%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1)
           echo "::add-mask::$READ_KEY"
           printf '%s' "$READ_KEY" | npx wrangler secret put PLAYTEST_READ_KEY --config admin/wrangler.preview.jsonc
-          deploy --config wrangler.preview.jsonc --domain nk-demo-preview.trythis.one
+          deploy --config wrangler.preview.jsonc
           DIAG_KEY=$(printf 'network-kit demo diag preview\n%s' "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1)
           echo "::add-mask::$DIAG_KEY"
           printf '%s' "$DIAG_KEY" | npx wrangler secret put DIAG_KEY --config wrangler.preview.jsonc
