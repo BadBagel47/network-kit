@@ -24,7 +24,7 @@ Checked at the 0.19.0 release (2026-11-20): nothing removed, nothing new marked;
 
 | What | Marked | Still used by | Remove when | Item |
 | --- | --- | --- | --- | --- |
-| The workers.dev addresses of the admin page and the demo (`network-kit-admin.l8p1.workers.dev`, `network-kit-demo.l8p1.workers.dev`); use nk-admin.trythis.one and nk-demo.trythis.one | 0.16.0 | the demo's and Playtest's admin address in games' copies up to 0.16, Critical's instructions, the docs | when no game's copy or page uses them; then set `workers_dev: false` so the firewall cannot be gone around | – |
+| The workers.dev addresses of the admin page and the demo (`network-kit-admin.l8p1.workers.dev`, `network-kit-demo.l8p1.workers.dev`); use nk-admin.trythis.one and nk-demo.trythis.one | 0.16.0 | the admin page's: Critical's `PLAYTEST_ADMIN` (Critical F-316, waiting for the owner). The demo's: nothing from 0.23 (network-kit's own uses moved, the demo's `workers_dev: false`, F-165 step 1, owner's decision 2026-12-03) | the admin page's when Critical has published its F-316 (F-165 step 3) | F-165 |
 | The `gate` option of `createRoomServer` (use `admin`) | 0.15.1 | no game known; check before removing | 1.0, or earlier when no copy uses it | – |
 | Stored rooms of shape 1 (`STATE_DROPPED`) | 0.2.0 | nothing | already closed; keep the entry | – |
 

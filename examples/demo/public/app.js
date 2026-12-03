@@ -70,7 +70,7 @@ const PLAYTEST_ITEMS = [
     links: [], ask: 'Var det enkelt att koppla ihop?' },
 ];
 // The preview demo talks to the preview admin page (owner 2026-11-19, Q11).
-const ADMIN = location.hostname.includes('-preview') ? 'https://nk-admin-preview.trythis.one' : 'https://network-kit-admin.l8p1.workers.dev';
+const ADMIN = location.hostname.includes('-preview') ? 'https://nk-admin-preview.trythis.one' : 'https://nk-admin.trythis.one';
 startPlaytest({
   admin: ADMIN,
   items: PLAYTEST_ITEMS,

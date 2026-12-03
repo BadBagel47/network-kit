@@ -13,7 +13,8 @@ if (!DEMO_URL || !DIAG_KEY || !PUBLIC_KEY) {
   console.error('DEMO_URL, DIAG_KEY and PUBLIC_KEY are needed');
   process.exit(1);
 }
-const res = await fetch(`${DEMO_URL}/diag?since=${encodeURIComponent(SINCE)}`, { headers: { 'x-diag-key': DIAG_KEY } });
+// nk-demo.trythis.one is behind the country rule: EDGE_BYPASS lets the workflow's runner through (F-165).
+const res = await fetch(`${DEMO_URL}/diag?since=${encodeURIComponent(SINCE)}`, { headers: { 'x-diag-key': DIAG_KEY, ...(process.env.EDGE_BYPASS ? { 'x-trythis-country-bypass': process.env.EDGE_BYPASS } : {}) } });
 if (!res.ok) {
   console.error(`The demo answered ${res.status}`);
   process.exit(1);

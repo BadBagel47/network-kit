@@ -13,7 +13,7 @@ A shared multiplayer room server and browser client for small browser games, run
 
 Each game keeps its own rules and its own copy of a fixed network-kit version.
 
-**How to use it in a game:** [docs/INTEGRATION.md](docs/INTEGRATION.md). Changes per version: [CHANGELOG.md](CHANGELOG.md). Demo: https://network-kit-demo.l8p1.workers.dev
+**How to use it in a game:** [docs/INTEGRATION.md](docs/INTEGRATION.md). Changes per version: [CHANGELOG.md](CHANGELOG.md). Demo: https://nk-demo.trythis.one (from Sweden)
 
 ## Development
 

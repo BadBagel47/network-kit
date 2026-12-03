@@ -48,7 +48,7 @@ jobs:
         run: |
           npm ci
           npm test
-          # Also at nk-demo.trythis.one (F-098); workers.dev stays for now.
+          # Only at nk-demo.trythis.one (F-098); its workers.dev address is closed (F-165).
           npm run demo:assets
           # A brand-new Worker can fail with "This Worker does not exist on your account.
           # [code: 10007]" right after its upload; trying once more works (F-112, from Bricks).

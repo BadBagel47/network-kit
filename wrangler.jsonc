@@ -4,8 +4,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "network-kit-demo",
   "main": "examples/demo/worker.js",
-  // Kept on while games use the workers.dev address; the owner's subdomain is added at deploy (F-098).
-  "workers_dev": true,
+  // Only at nk-demo.trythis.one, behind the domain's country rule (owner 2026-12-03, F-165);
+  // the address is attached from trythis-infra (F-164).
+  "workers_dev": false,
+  "preview_urls": false,
   "compatibility_date": "2026-11-01",
   "assets": { "directory": "examples/demo/public" },
   "durable_objects": {

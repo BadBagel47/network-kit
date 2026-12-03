@@ -67,11 +67,12 @@ jobs:
           case "$TEST" in (*[!A-Za-z0-9_-]*) echo "::error::bad test id"; exit 1;; esac
           # The same keys the deploys give the Workers (deploy-admin.yml, preview.yml).
           case "$WHERE" in
-            (live) ADMIN_URL=https://network-kit-admin.l8p1.workers.dev; SALT='network-kit playtest read' ;;
-            (preview) ADMIN_URL=https://nk-admin-preview.trythis.one; SALT='network-kit playtest read preview'
-              if [ -n "$TRYTHIS_COUNTRY_BYPASS" ]; then echo "::add-mask::$TRYTHIS_COUNTRY_BYPASS"; export EDGE_BYPASS="$TRYTHIS_COUNTRY_BYPASS"; fi ;;
+            (live) ADMIN_URL=https://nk-admin.trythis.one; SALT='network-kit playtest read' ;;
+            (preview) ADMIN_URL=https://nk-admin-preview.trythis.one; SALT='network-kit playtest read preview' ;;
             (*) echo "::error::where must be live or preview"; exit 1 ;;
           esac
+          # Both are on trythis.one, behind its country rule; this header lets the runner through (F-165).
+          if [ -n "$TRYTHIS_COUNTRY_BYPASS" ]; then echo "::add-mask::$TRYTHIS_COUNTRY_BYPASS"; export EDGE_BYPASS="$TRYTHIS_COUNTRY_BYPASS"; fi
           READ_KEY=$(printf '%s\n%s' "$SALT" "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1)
           echo "::add-mask::$READ_KEY"
           ADMIN_URL="$ADMIN_URL" READ_KEY="$READ_KEY" OUT="$RUNNER_TEMP/sealed.txt" node scripts/playtest-link.mjs
