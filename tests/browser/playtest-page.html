@@ -39,7 +39,10 @@
           t.step('Ask');
           await t.ask('Does it look right?');
         } },
-      ],
+      ].concat(new URLSearchParams(location.search).has('many')
+        // B-173: a long list, with two-line titles.
+        ? Array.from({ length: 12 }, (_, i) => ({ id: `L-${i + 1}`, title: `A long test title number ${i + 1} that needs a second line in a narrow panel`, where: 'mobil', steps: ['Look'], links: [], ask: 'Fine?' }))
+        : []),
       context: () => ({ mode: 'test', at: new URLSearchParams(location.search).get('at') }),
     });
     // Playtest Recorder too, when the test asks (Open test, F-118).

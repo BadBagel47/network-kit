@@ -4,10 +4,12 @@ import { CODE_ALPHABET, CODE_LENGTH } from '../shared/protocol.js';
 
 const ID_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 
+// Both alphabets have 32 characters, so 5 random bits pick one without bias (B-172).
 function randomChars(alphabet, length) {
+  if (alphabet.length !== 32) throw new Error('randomChars needs a 32-character alphabet');
   const bytes = crypto.getRandomValues(new Uint8Array(length));
   let out = '';
-  for (const b of bytes) out += alphabet[b % alphabet.length];
+  for (const b of bytes) out += alphabet[b & 31];
   return out;
 }
 

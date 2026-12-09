@@ -27,6 +27,8 @@ import { adminPass, testerPass } from './admin-pass.js';
 /** Where the kit's recording notice may sit (F-154), and how long its text shows. */
 export const RECORDING_CORNERS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'];
 const RECORDING_NOTICE_MS = 6000;
+// The longest a start countdown waits for before the page moves on by itself (B-172).
+const MAX_COUNTDOWN_MS = 10 * 60_000;
 
 // Identities already renewed in this page because the tab was a copy.
 const renewedInThisPage = new Set();
@@ -736,7 +738,7 @@ export class NetworkRoom {
           this.wasRunning = true;
         }
         this.emit('room', this.room);
-      }, Math.max(0, room.startsAt - this.serverNow()));
+      }, Math.min(MAX_COUNTDOWN_MS, Math.max(0, room.startsAt - this.serverNow()))); // never a timer longer than a countdown can be (B-172)
     }
     const isHost = this.isHost;
     const isOwner = this.isOwner;

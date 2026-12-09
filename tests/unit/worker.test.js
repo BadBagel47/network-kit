@@ -5,10 +5,11 @@ import { createRoomServer } from '../../src/server/worker.js';
 const env = { ROOMS: { idFromName: () => { throw new Error('the room must not be woken'); } } };
 
 test('a closed game refuses new rooms before any room is woken', async () => {
-  const server = createRoomServer({ gate: async ({ action }) => ({ open: false, reason: `closed-${action}` }) });
-  const res = await server.fetch(new Request('https://rooms.example/rooms', { method: 'POST', body: '{}' }), env);
+  const server = createRoomServer({ admin: { binding: 'ADMIN', game: 'g' } });
+  const closed = { ...env, ADMIN: { status: async () => ({ open: false, reason: 'closed-create', until: null, notices: [] }), checkPass: async () => false } };
+  const res = await server.fetch(new Request('https://rooms.example/rooms', { method: 'POST', body: '{}' }), closed);
   assert.equal(res.status, 503);
-  assert.deepEqual(await res.json(), { error: 'closed-create' });
+  assert.equal((await res.json()).error, 'closed-create');
 });
 
 test('pages from other sites are refused when origins are listed', async () => {
@@ -97,7 +98,7 @@ test('a code length outside 4 to 12 fails early', () => {
   }
 });
 
-test('F-032: a closed game refuses joining with a reason, without waking a room', async () => {
+test('F-032: a stopped game refuses joining with a reason, without waking a room', async () => {
   // Node has no WebSocketPair and refuses status 101; stand-ins for this test only.
   const sent = [];
   const RealResponse = globalThis.Response;
@@ -119,15 +120,12 @@ test('F-032: a closed game refuses joining with a reason, without waking a room'
     }
   };
   try {
-    const actions = [];
-    const server = createRoomServer({
-      gate: async ({ action }) => (actions.push(action), { open: false, reason: 'closed-tonight' }),
-    });
-    const res = await server.fetch(new Request('https://rooms.example/rooms/ABCDEF/ws', { headers: { upgrade: 'websocket' } }), env);
+    const server = createRoomServer({ admin: { binding: 'ADMIN', game: 'g' } });
+    const stopped = { ...env, ADMIN: { status: async () => ({ open: false, reason: 'stopped', stopped: true, notices: [] }), checkPass: async () => false } };
+    const res = await server.fetch(new Request('https://rooms.example/rooms/ABCDEF/ws', { headers: { upgrade: 'websocket' } }), stopped);
     assert.equal(res.upgraded, true);
-    assert.deepEqual(actions, ['join']);
-    assert.deepEqual(JSON.parse(sent[0]), { t: 'denied', code: 4008, reason: 'closed-tonight' });
-    assert.deepEqual(sent[1], { code: 4008, reason: 'closed-tonight' });
+    assert.deepEqual(JSON.parse(sent[0]), { t: 'denied', code: 4008, reason: 'stopped' });
+    assert.deepEqual(sent[1], { code: 4008, reason: 'stopped' });
   } finally {
     globalThis.Response = RealResponse;
     delete globalThis.WebSocketPair;

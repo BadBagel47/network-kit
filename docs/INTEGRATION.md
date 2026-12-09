@@ -38,7 +38,6 @@ This writes `client/`, `server/`, `shared/`, `version.js`, `smoke.mjs`, `VERSION
 | The `admin` option, game links, lobbies, modes, `status()`, notices | **On trial** |
 | `measure` | **On trial** |
 | Playtest and Playtest Remote | **Experimental** |
-| `gate` | **Deprecated** (use `admin`); removed at 1.0 |
 | Client constructor options not in this guide (`minDelayMs`, `maxQueue`, `pongTimeoutMs`, `storage`, `WebSocket`, …) | **Internal**: for tests, not promised |
 
 Stable parts change only with an upgrade guide and a compatibility test while the kit is 0.x (from 1.0 only in a MAJOR). Parts on trial may change in any MINOR, with an upgrade guide. Experimental parts may change in a PATCH. 1.0 comes when Bricks and Buzzy have each run a real session on the kit.
@@ -159,7 +158,6 @@ HTTP API under `basePath`: `POST /rooms` creates a room (`{ code, ownerKey, keys
 | `limits` | 10 creations, 60 tries a minute | Per visitor address, checked before a room is woken: `{ createsPerMinute, attemptsPerMinute }` (attempts are look-ups and joins at a room code). Over the limit a visitor gets 429 or close code `RATE` for the rest of the minute. Counted per Worker instance, and IPv6 by its first 64 bits (from 0.16, F-100): a brake on accidents and simple scripts, not a guarantee, since each instance counts on its own. With the `admin` option the admin page also counts the game's new rooms across all instances: at most 60 an hour per game and 40 a day per visitor, the owner's game links not counted (from 0.16, F-098; error `too-many-rooms`, 429). `null` turns the per-instance limit off; may be a function of `env` (from 0.7, F-053). |
 | `admin` | – | Connects the game to the admin page (from 0.7, F-003, F-004): `{ binding, game, mode }` (`mode`, from 0.9: the rooms' mode for a game with several, F-057), a service binding to the admin Worker's `GameApi` entrypoint and the game's name; may be a function of `env`. New rooms, newcomers and new rounds are refused while the game is off or over its budget; participants already in a room come back; an emergency stop closes running rooms. See `docs/ADMIN.md`. |
 | `lobbyRole` | `'player'` | The role a lobby's guest link joins in (lobbies made on the admin page, from 0.13, F-059). |
-| `gate` | – | **Experimental**, replaced by `admin` for on/off (F-003): `async ({ request, env, action }) => true \| { open: false, reason }`, checked before a room is created or a connection is opened. |
 | `fallback` | – | `async (request, env, ctx) => Response` for other paths. |
 
 ### Room codes
@@ -396,7 +394,7 @@ The seed is not sent to clients in server-run rooms, so rules can shuffle hidden
 | 4005 | The room is full. |
 | 4006 | The game has already started (late join off). |
 | 4007 | Invitation key needed, invalid or expired (`reason`: `key-required`, `key-invalid`, `key-expired`). |
-| 4008 | The game is closed right now (gate). |
+| 4008 | The game is closed right now (the admin page's emergency stop, or off). |
 | 4009 | Client and server are different network-kit versions: reload. |
 | 4010 | Bad request (a connection that did not introduce itself properly). |
 | 4011 | You left the room. |

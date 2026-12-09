@@ -23,7 +23,9 @@ try {
   tags = [];
 }
 // The admin page as games met it: GameApi from 0.9 on, game links from 0.10, lobbies from 0.13.
-const earlier = tags.filter((t) => older(num(t), num(version)) && !older(num(t), [0, 13, 0])).sort((a, b) => (older(num(a), num(b)) ? -1 : 1));
+// From 0.11: Vättigt's room Worker still runs a 0.11.2 copy against the admin page (D-171);
+// a release before 0.13 is checked without the lobby step.
+const earlier = tags.filter((t) => older(num(t), num(version)) && !older(num(t), [0, 11, 0])).sort((a, b) => (older(num(a), num(b)) ? -1 : 1));
 // The GameApi class games call (entry.js) and gameApi() have the same methods (F-138).
 // entry.js imports cloudflare:workers, so its methods are read from the text.
 const entryText = readFileSync('admin/entry.js', 'utf8');
@@ -89,11 +91,13 @@ try {
   const withPass = await req('/rooms', { method: 'POST', body: JSON.stringify({ adminPass: token }) });
   assert.equal(withPass.status, 200, `${tag}: a game link opens the closed game`);
 
-  // A lobby's guest link makes its room.
+  // A lobby's guest link makes its room (lobbies came in 0.13).
+  if (!older(num(tag), [0, 13, 0])) {
   const lobby = await call('/lobbies', 'POST', { game: 'bricks', hours: 1, label: 'Compat', page: 'https://bricks.example/' });
   const guest = await req('/rooms/lobby', { method: 'POST', body: JSON.stringify({ token: lobby.guestToken }) });
   assert.equal(guest.status, 200, `${tag}: the lobby link works`);
   assert.equal((await guest.json()).role, 'guest');
+  }
 
   // The emergency stop: the earlier game Worker must refuse a new room, not fail open (F-138).
   await call('/settings', 'PUT', { games: { bricks: { mode: 'on', stopped: true } } });

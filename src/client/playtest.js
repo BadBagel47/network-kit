@@ -168,6 +168,7 @@ const STYLE = `
 .nkp button.go { background: #7db4ff; color: #0b1020; border-color: #7db4ff; font-weight: 800; }
 .nkp button[aria-pressed="true"] { background: #ffcc33; color: #1a1a1a; border-color: #ffcc33; font-weight: 800; }
 .nkp .body { overflow: auto; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; -webkit-user-select: text; user-select: text; }
+.nkp .body > * { flex-shrink: 0; } /* a long list scrolls; its buttons keep their height (B-173) */
 .nkp .muted { color: #a9b0d6; font-size: 13px; }
 .nkp .item { display: flex; flex-direction: column; align-items: stretch; text-align: left; gap: 2px; }
 .nkp .item .id { font: 700 12px ui-monospace, Menlo, monospace; color: #7db4ff; }

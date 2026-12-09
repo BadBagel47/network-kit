@@ -126,6 +126,25 @@ try {
   const again = (await (await api('/api/reports?game=testgame')).json()).filter((r) => r.testId === 'T-3' && r.at >= scriptStart);
   assert.deepEqual(again.map((r) => [r.script.attempt, r.result]).sort(), [[1, 'failed'], [2, 'worked']], 'each run its own report');
 
+  // B-173: a long test list scrolls in the panel; no button is squeezed below its content.
+  const longPage = await ctx.newPage();
+  await longPage.setViewportSize({ width: 390, height: 640 });
+  await longPage.goto(`${url}&many`);
+  await longPage.waitForFunction(() => window.ready);
+  await longPage.locator('.nkp').waitFor();
+  if (await longPage.locator('.nkp button.fab').count()) await longPage.locator('.nkp button.fab').click();
+  await longPage.locator('.nkp .item').nth(14).waitFor({ state: 'attached' });
+  const fit = await longPage.evaluate(() => {
+    const body = document.querySelector('.nkp .body');
+    const squeezed = [...document.querySelectorAll('.nkp .item')].filter((b) => b.scrollHeight > b.clientHeight + 1).map((b) => b.textContent.slice(0, 20));
+    return { scrolls: body.scrollHeight > body.clientHeight + 10, squeezed };
+  });
+  if (process.env.SHOTS) await longPage.screenshot({ path: `${process.env.SHOTS}/long-list.png` });
+  assert.equal(fit.scrolls, true, 'the long list scrolls');
+  assert.deepEqual(fit.squeezed, [], 'no test button is squeezed');
+  await longPage.close();
+
+
   let reports = await (await api('/api/reports?game=testgame')).json();
   const first = reports.find((r) => r.testId === 'T-2');
   assert.ok(first, 'the report reached Rapporter');

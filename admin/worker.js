@@ -373,7 +373,9 @@ export async function handle(request, env, deps = { fetch: (...a) => fetch(...a)
     try {
       return json(await usageWithControl(env, deps));
     } catch (e) {
-      return json({ error: 'analytics', message: String(e.message ?? e), metrics: METRICS, limitsChecked: LIMITS_CHECKED }, 502);
+      // Only the signed-in owner sees this: a short line, never a stack (B-172).
+      const message = String(e?.message ?? e).split('\n')[0].replace(/\s+at\s.*$/, '').slice(0, 200);
+      return json({ error: 'analytics', message, metrics: METRICS, limitsChecked: LIMITS_CHECKED }, 502);
     }
   }
   if (pathname === '/api/control') {

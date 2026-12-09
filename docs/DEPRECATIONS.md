@@ -26,13 +26,13 @@ Checked at the 0.19.0 release (2026-11-20): nothing removed, nothing new marked;
 
 | What | Marked | Still used by | Remove when | Item |
 | --- | --- | --- | --- | --- |
-| The `gate` option of `createRoomServer` (use `admin`) | 0.15.1 | nothing (checked 2026-12-07: Vättigt, Bricks, Critical and Buzzy pass `admin`; copies keep their own version, so removing it only affects a game when it updates) | can go now (D-171, waiting for the owner's "Kör") | D-171 |
 | Stored rooms of shape 1 (`STATE_DROPPED`) | 0.2.0 | nothing | already closed; keep the entry | – |
 
 ## Removed
 
 | What | Removed in | Note |
 | --- | --- | --- |
+| The `gate` option of `createRoomServer` (use `admin`) | 0.23.0 | D-171; no game's code used it (checked 2026-12-07); a game's copy keeps it until that game updates |
 | The workers.dev addresses of the admin page and the demo (`network-kit-admin.l8p1.workers.dev`, `network-kit-demo.l8p1.workers.dev`); use nk-admin.trythis.one and nk-demo.trythis.one | 0.23.0 | Closed (`workers_dev: false`) by the owner's decision 2026-12-03 (F-165), once Critical and the workflows had moved; everything is behind trythis.one's country rule |
 | Playtest paths without a version (`/playtest/check`, `/report`, `/image`, `/upload-key`, `/read`, `/keep`) | 0.17.0 | F-114; no game had taken 0.14 |
 | Playtest data from 0.14.0 in the admin page's main store | 0.17.0 (deleted once at the first settings read) | F-114 |

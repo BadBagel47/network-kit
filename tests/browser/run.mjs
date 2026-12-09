@@ -205,6 +205,7 @@ try {
   // F-121: the demo's scripted test D-PT1 plays the real demo to the end (Kör needs a tester link; here it runs directly).
   const scripted = await page('Script');
   await scripted.p.goto(`${server.base}/`);
+  await scripted.p.waitForFunction(() => window.demo?.playtest);
   const outcome = await scripted.p.evaluate(async () => {
     const { ScriptRun } = await import('./network-kit/client/playtest-script.js');
     const item = window.demo.playtest.find((i) => i.id === 'D-PT1');

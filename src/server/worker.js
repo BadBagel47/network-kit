@@ -26,7 +26,6 @@ const SERVER_OPTIONS = {
   codeLength: CODE_LENGTH, // characters in a room code, 4 to 12
   allowedOrigins: '*', // '*' or a list such as ['https://badbagel47.github.io']
   jurisdiction: null, // 'eu' keeps rooms in the EU; may be a function (env) => 'eu' | null
-  gate: null, // experimental: async ({ request, env, action }) => true | { open: false, reason }
   // Per visitor (address) and minute, checked before a room is woken (F-053):
   // rooms created, and look-ups or joins at a room code. null turns it off;
   // may be a function (env) => limits | null.
@@ -216,13 +215,6 @@ export function createRoomServer(gameOptions = {}) {
     }
   }
 
-  async function gate(request, env, action) {
-    if (!opts.gate) return { open: true };
-    const result = await opts.gate({ request, env, action });
-    if (result === true || result?.open) return { open: true };
-    return { open: false, reason: result?.reason || 'game-closed' };
-  }
-
   async function fetch(request, env, ctx) {
     const url = new URL(request.url);
     const base = opts.basePath.replace(/\/$/, '');
@@ -250,8 +242,6 @@ export function createRoomServer(gameOptions = {}) {
       if (status && !status.open && (status.stopped || !(await passValid(env, body.adminPass)))) {
         return json({ error: status.reason ?? 'off', until: status.until ?? null }, 503, cors);
       }
-      const open = await gate(request, env, 'create');
-      if (!open.open) return json({ error: open.reason }, 503, cors);
       // The admin page counts the game's new rooms across Worker instances (F-098);
       // the owner's game links are not counted. Fails open, like the status.
       if (!(status && !status.open) && !(await passValid(env, body.adminPass))) {
@@ -367,8 +357,6 @@ export function createRoomServer(gameOptions = {}) {
       // so participants who were already in a room can come back (F-003).
       const status = await adminWord(env);
       if (status?.stopped) return closedSocket(CLOSE.GAME_CLOSED, 'stopped');
-      const open = await gate(request, env, 'join');
-      if (!open.open) return closedSocket(CLOSE.GAME_CLOSED, open.reason);
       return stub(env, code).fetch('https://room/ws', { headers: { upgrade: 'websocket' } });
     }
 
