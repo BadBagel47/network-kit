@@ -19,6 +19,7 @@ Read this first, then `AGENTS.md` (shared rules reference and project rules) and
 
 ## Decisions
 
+- **Admin page and geo-kit (2026-12-13, owner Q45–Q48, "rek"):** the admin page gets one tab *Test* (reports, tester links, Open test, recordings; F-175), a tester link can be shown and shared again (F-179), and phones get a bottom bar Spel · Test · Länkar · Förbrukning · Mer (F-177 b); geo-kit's test page moves to its own address under trythis.one (D-168).
 - **Origin (2026-11-13):** planned in the Bricks backlog as F-007 (shared room server); moved to its own repository by the owner on 2026-11-15.
 - **Platform (2026-11-13):** Cloudflare, because the owner trusts Cloudflare more than Google. One room = one Durable Object. Rooms are stored only in the EU if the free plan allows it (check during the build).
 - **Shared core, own game rules (2026-11-13):** the core is shared; each game plugs in its own rules and keeps its own copy of the client.
