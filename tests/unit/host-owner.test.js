@@ -689,6 +689,13 @@ test('F-032: idleCloseMs null turns the idle close off', async () => {
 test('F-144: a host whose page stays hidden hands the game to a participant whose page shows; back in time, it keeps it', async () => {
   const { world, core, owner } = await setup({ ...CREW, takeover: true });
   const a = await connect(world, core, { name: 'A' });
+  // B-199: in the lobby a hidden host keeps the room (sharing the link from the phone).
+  await cmd(core, owner, 'visibility', { hidden: true });
+  await world.advance(20_000);
+  assert.equal(core.state.hostId, owner.id, 'no hand-over in the lobby');
+  await cmd(core, owner, 'visibility', { hidden: false });
+  await cmd(core, owner, 'start');
+  await world.advance(4_000);
   // Hidden briefly and back: nothing changes.
   await cmd(core, owner, 'visibility', { hidden: true });
   await world.advance(5_000);
@@ -705,6 +712,8 @@ test('F-144: a host whose page stays hidden hands the game to a participant whos
 test('F-144: no hand-over when every other page is hidden too, until one shows; never without takeover', async () => {
   const { world, core, owner } = await setup({ ...CREW, takeover: true });
   const a = await connect(world, core, { name: 'A' });
+  await cmd(core, owner, 'start');
+  await world.advance(4_000);
   await cmd(core, a, 'visibility', { hidden: true });
   await cmd(core, owner, 'visibility', { hidden: true });
   await world.advance(20_000);
@@ -715,6 +724,8 @@ test('F-144: no hand-over when every other page is hidden too, until one shows; 
 
   const off = await setup({ ...CREW, takeover: false });
   const b = await connect(off.world, off.core, { name: 'B' });
+  await cmd(off.core, off.owner, 'start');
+  await off.world.advance(4_000);
   await cmd(off.core, off.owner, 'visibility', { hidden: true });
   await off.world.advance(30_000);
   assert.equal(off.core.state.hostId, off.owner.id, 'a game without takeover keeps its host');

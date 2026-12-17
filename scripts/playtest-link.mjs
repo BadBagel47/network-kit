@@ -6,7 +6,7 @@
 // With TEST it is also a start address (owner Q29): opening it runs that test's script.
 //   ADMIN_URL=… READ_KEY=… PUBLIC_KEY=<base64 SPKI DER> GAME=<game> PAGE=<the game's page>
 //   [TEST=<test id>] [HOURS=24] [LABEL=<short>] [EDGE_BYPASS=…] [OUT=<file>] node scripts/playtest-link.mjs
-// Open with: node scripts/open-reports.mjs <private-key.pem> <game>-link.txt
+// Open with: node scripts/open-reports.mjs <private-key.pem> <game>.link.txt (preview-<game>.link.txt)
 import { writeFileSync } from 'node:fs';
 import { seal } from './seal.mjs';
 

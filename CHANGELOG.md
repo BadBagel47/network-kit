@@ -27,6 +27,12 @@ Affects: games that use Playtest and want scripted tests (take 0.23.0 and add `r
 - Tests (D-171): the GameApi compatibility test also checks 0.11 and 0.12 game Workers (Vättigt runs 0.11.2), without the lobby step they did not have.
 - Fixed (B-172, code scanning): room codes and ids take 5 random bits for their 32-character alphabets (it was unbiased before; now visibly so); the client caps a start countdown's timer at 10 minutes; the admin page's usage error shows a short line, never a stack.
 - Fixed (B-173, the owner's phone via geo-kit): Playtest-rutan with a long test list scrolls, and no test button is squeezed so its title is cut off.
+- Fixed (B-196, review D-195, owner Q50): rooms made with a tester link still count against the game's limit of 60 rooms an hour, and one tester link gets at most 200 such rooms a day; Open test addresses are counted as any visitor.
+- Fixed (B-197, review D-195): Open test's per-visitor counts are kept under a salted hash that changes each day, not the address, and *Ta bort allt från Öppet test* removes them too.
+- Fixed (B-198, review D-195): the room itself passes on and tells latecomers that someone records, in host-run and server-run rooms alike; the rules never see the word, and no one can announce for another participant. A game's own pass-on code in server-run rooms is no longer needed.
+- Fixed (B-199, review D-195, owner Q51): a hidden host hands over only while a game runs, never in the lobby.
+- Changed (B-200, review D-195, owner Q52): a start address opens the test with *Kör skriptet* ready; the tester starts it with a tap, and a start older than a minute is dropped. A tester link in the address that the admin page refuses no longer replaces the browser's working one.
+- Changed (B-201, review D-195): agent tester links are at most 30 a day in all; the workflow keeps them as `<game>.link.txt` (`preview-<game>.link.txt` for the preview); the deploy logs mask the Cloudflare account id and say when the country-rule header is missing; the guide notes how a ban with `banMakesPrivate: false` can be undone by the banned and when to call `room.store`.
 
 ## 0.22.0 (2026-11-21)
 

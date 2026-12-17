@@ -50,7 +50,7 @@ Cloudflare does not document every field of these datasets, so the page asks the
 | `CLOUDFLARE_ANALYTICS_TOKEN` | a read-only Cloudflare token with *Account Analytics: Read* and *Workers Scripts: Read* | the figures; the second permission names the games when Cloudflare reports rooms per namespace |
 | `CLOUDFLARE_ACCOUNT_ID` | optional | found with the deploy token when missing |
 
-The deploy also gives the Worker `PLAYTEST_READ_KEY`, derived from `CLOUDFLARE_API_TOKEN`; the workflow *Playtest reports* derives the same to read reports (F-091). No new GitHub secret is needed.
+The deploy also gives the Worker `PLAYTEST_READ_KEY`, derived from `CLOUDFLARE_API_TOKEN`; the workflow *Playtest reports* derives the same to read reports (F-091). No new GitHub secret is needed. The read key reads every game's reports and can also make day-long tester links (`POST /playtest/v1/tester`, at most 10 a game and 30 in all a day, B-201): whoever holds `CLOUDFLARE_API_TOKEN` holds it too, and changing that token changes it.
 
 ## Games: on, no new players, timer, stop (F-003, F-004, F-008, F-026, F-067)
 

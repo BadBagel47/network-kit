@@ -63,7 +63,7 @@ jobs:
           fi
           echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID" >> "$GITHUB_ENV"
           vars=()
-          if [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then vars=(--var "CF_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID"); fi
+          if [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::add-mask::$CLOUDFLARE_ACCOUNT_ID"; vars=(--var "CF_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID"); fi # kept out of the log (B-201)
           # The admin page answers only at nk-admin.trythis.one, the owner's domain on
           # Cloudflare, behind its firewall (F-098; its workers.dev address is closed, F-165).
           # The address (nk-admin.trythis.one) is attached from trythis-infra only (owner's decision

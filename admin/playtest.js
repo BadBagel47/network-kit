@@ -15,7 +15,8 @@
 //   rcs:<session>         a Playtest Recorder session's facts (F-092): game, tester, times, counts
 //   rck:<session>:<seq>   one batch of a session's events (about a minute)
 //   ot:<game>             Open test (F-118): the game's page, its key and until when anyone with the test's addresses takes part
-//   ptv:<game>:<visitor>:<day>  Open test: what one visitor sent that day (B-123)
+//   ptv:<game>:<hash>:<day>     Open test: what one visitor sent that day (B-123; a salted hash, B-197)
+//   ptr:<tester>:<day>          rooms a tester link made past the visitor limits (B-196)
 //
 // They live in a Durable Object of their own (PlaytestStore, F-095), so pictures
 // never slow the games' status checks in the admin page's main store.
@@ -41,6 +42,9 @@ const TESTER_DEFAULT_HOURS = 30 * 24;
 // Tester links the agent makes through its workflow (F-121, owner Q30): a day at most, marked, a few a day.
 export const AGENT_MAX_HOURS = 24;
 export const AGENT_PER_DAY = 10;
+export const AGENT_ALL_PER_DAY = 30;
+// Rooms a tester link may make past the per-visitor limits per day (B-196, owner Q50).
+export const TESTER_ROOMS_PER_DAY = 200;
 export const AGENT_LABEL = 'Från agenten';
 const TESTER_MAX_HOURS = 90 * 24;
 const TESTER_KEEP_MS = 14 * 86_400_000; // links no longer active stay listed this long
@@ -167,8 +171,14 @@ export class Playtest {
     if (!validGame(game)) return { error: 'bad-game' };
     const since = this.now() - 86_400_000;
     let recent = 0;
-    for (const t of (await this.storage.list({ prefix: 'tst:' })).values()) if (t.agent && t.game === game && t.created > since) recent += 1;
-    if (recent >= AGENT_PER_DAY) return { error: 'too-many' };
+    let all = 0;
+    for (const t of (await this.storage.list({ prefix: 'tst:' })).values()) {
+      if (!t.agent || t.created <= since) continue;
+      all += 1;
+      if (t.game === game) recent += 1;
+    }
+    // Ten a game, and AGENT_ALL_PER_DAY over every game name together (B-201, KEY-1).
+    if (recent >= AGENT_PER_DAY || all >= AGENT_ALL_PER_DAY) return { error: 'too-many' };
     const h = Math.min(AGENT_MAX_HOURS, Math.max(1, Math.round(Number(hours) || AGENT_MAX_HOURS)));
     const extra = text(label, 25).trim();
     return this.createTester({ game, page, hours: h, label: `${AGENT_LABEL}${extra ? ` · ${extra}` : ''}`, agent: true });
@@ -202,6 +212,7 @@ export class Playtest {
   // ---- Open test (F-118)
 
   async openTests() {
+    await this.clean(); // the admin page asks often: old visitor records go even when Playtest is quiet (B-197)
     const now = this.now();
     const out = [];
     for (const o of (await this.storage.list({ prefix: 'ot:' })).values()) {
@@ -292,6 +303,8 @@ export class Playtest {
         recordings += 1;
       }
     }
+    // The visitors' shares of the day go too (B-197).
+    gone.push(...(await this.storage.list({ prefix: `ptv:${game}:` })).keys());
     for (let i = 0; i < gone.length; i += 128) await this.storage.delete(gone.slice(i, i + 128));
     if (reports || recordings) await this.log(game, `Allt från Öppet test borttaget för ${game} (${reports} rapporter, ${recordings} inspelningar)`, 'link');
     return { reports, recordings };
@@ -318,13 +331,25 @@ export class Playtest {
     return t;
   }
 
+  /** A visitor's address as a salted hash for today (B-197); the salt stays in the store. */
+  async visitorHash(visitor) {
+    if (!visitor) return 'unknown';
+    this.visitorSalt ??= (await this.storage.get('salt:visitors')) ?? null;
+    if (!this.visitorSalt) {
+      this.visitorSalt = b64url(crypto.getRandomValues(new Uint8Array(16)));
+      await this.storage.put('salt:visitors', this.visitorSalt);
+    }
+    return (await hashText(`${this.visitorSalt}:${day(this.now())}:${String(visitor).slice(0, 80)}`)).slice(0, 16);
+  }
+
   async count(tester, kind, visitor = '') {
     const key = `ptn:${tester.id}:${day(this.now())}`;
     const n = { report: 0, image: 0, chunk: 0, ...((await this.storage.get(key)) ?? {}) };
     if (n[kind] >= (tester.open ? PER_DAY_OPEN : PER_DAY)[kind]) return false;
     if (tester.open) {
-      // Each visitor a share of the game's day (B-123).
-      const vkey = `ptv:${tester.game}:${String(visitor || 'unknown').slice(0, 80)}:${day(this.now())}`;
+      // Each visitor a share of the game's day (B-123), under a salted hash of the
+      // address and the day, never the address itself (B-197, as B-129).
+      const vkey = `ptv:${tester.game}:${await this.visitorHash(visitor)}:${day(this.now())}`;
       const v = { report: 0, image: 0, chunk: 0, ...((await this.storage.get(vkey)) ?? {}) };
       if (v[kind] >= PER_VISITOR_OPEN[kind]) return false;
       v[kind] += 1;
@@ -582,7 +607,7 @@ export class Playtest {
     for (const [key, u] of await this.storage.list({ prefix: 'ptu:' })) {
       if (u.expires <= now) gone.push(key);
     }
-    for (const prefix of ['ptn:', 'ptv:']) {
+    for (const prefix of ['ptn:', 'ptv:', 'ptr:']) {
       for (const key of (await this.storage.list({ prefix })).keys()) {
         if (key.slice(-10) < day(now - 2 * 86_400_000)) gone.push(key);
       }
@@ -671,10 +696,16 @@ export class PlaytestStore {
       const made = await pt.createTester(await body());
       return made.error ? json(made, 400) : json(made);
     }
-    if (path === '/tester-valid' && request.method === 'POST') {
-      // GameApi asks for a room's count (B-160): a working tester link, never Open test.
+    if (path === '/tester-room' && request.method === 'POST') {
+      // GameApi asks before a room is made (B-160, B-196): a working tester link, never
+      // Open test, skips the per-visitor limits for at most TESTER_ROOMS_PER_DAY rooms a day.
       const t = await pt.testerFor((await body()).token, {});
-      return json({ valid: Boolean(t && !t.open) });
+      if (!t || t.open) return json({ exempt: false });
+      const key = `ptr:${t.id}:${day(pt.now())}`;
+      const used = (await pt.storage.get(key)) ?? 0;
+      if (used >= TESTER_ROOMS_PER_DAY) return json({ exempt: false, over: true });
+      await pt.storage.put(key, used + 1);
+      return json({ exempt: true });
     }
     if (path === '/testers/agent' && request.method === 'POST') {
       const made = await pt.createAgentTester(await body());

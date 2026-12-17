@@ -38,6 +38,7 @@ const OPEN_KEY = 'nk-playtest:open'; // Open test (F-118): this tab's answer, se
 export const NAME_KEY = 'nk-playtest:name'; // Open test: the optional name (owner Q8), sessionStorage
 const ATTEMPT_KEY = 'nk-playtest:attempts'; // F-121, B-158: how many times each script ran in this tab
 const QUEUE_MAX = 5;
+const AUTORUN_MS = 60_000; // a script waiting for its start address runs only within this (B-200)
 const IMAGE_TARGET = 300 * 1024; // owner 2026-11-19: about 300 kB, made smaller, never thrown away
 const RESULT_TEXT = { worked: 'Fungerade', partly: 'Delvis', failed: 'Fungerade inte', cancelled: 'Avbrutet', note: 'Anteckning' };
 const STOPPED = ['pointerdown', 'pointerup', 'pointermove', 'mousedown', 'mouseup', 'click', 'dblclick', 'touchstart', 'touchend',
@@ -365,6 +366,8 @@ export async function startPlaytest(options = {}) {
   if (!win || !doc || !options.admin) return null;
   const local = store(win);
   const fromLink = readTesterLink(win.location?.hash);
+  // A link's token is tried first; the browser's working one comes back if it is refused (B-200).
+  const previous = fromLink ? read(local, TOKEN_KEY) : null;
   if (fromLink) {
     write(local, TOKEN_KEY, fromLink);
     const hash = String(win.location.hash).replace(/(^#|&)nk-tester=[^&]*/, '$1').replace(/^#&/, '#').replace(/^#$/, '');
@@ -391,17 +394,25 @@ export async function startPlaytest(options = {}) {
     return panel;
   }
   let tester = null;
-  try {
-    const res = await f(`${admin}/playtest/v1/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }) });
-    if (res.status === 401) {
-      write(local, TOKEN_KEY, null); // revoked or expired: the panel goes away
-      return null;
+  let using = token;
+  for (const candidate of [token, previous && previous !== token ? previous : null]) {
+    if (!candidate) continue;
+    using = candidate;
+    try {
+      const res = await f(`${admin}/playtest/v1/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: candidate }) });
+      if (res.status === 401) {
+        write(local, TOKEN_KEY, candidate === token && previous && previous !== token ? previous : null); // refused: the browser's own link stays, if any
+        using = null;
+        continue;
+      }
+      tester = res.ok ? await res.json() : null;
+    } catch {
+      tester = null; // offline: show the panel anyway; reports wait
     }
-    tester = res.ok ? await res.json() : null;
-  } catch {
-    tester = null; // offline: show the panel anyway; reports wait
+    break;
   }
-  const panel = new PlaytestPanel({ ...options, win, doc, admin, token, tester, fetch: f, storage: local });
+  if (!using) return null; // revoked or expired: the panel goes away
+  const panel = new PlaytestPanel({ ...options, win, doc, admin, token: using, tester, fetch: f, storage: local });
   panel.mount();
   return panel;
 }
@@ -587,15 +598,23 @@ export class PlaytestPanel {
     this.win.addEventListener?.('online', () => this.sender.flush().catch(() => {}));
     if (read(this.session, PAIR_KEY)) this.pair(true).catch(() => {});
     if (this.tester?.open) this.watchOpenEnd();
-    // A script that asked for its start address runs once that page has loaded (F-121),
-    // and so does one started by a start address with &kor (owner Q29).
+    // A start address with &kor (owner Q29) opens its test with *Kör skriptet* ready: one
+    // tap starts it, so a link alone never runs a test (B-200, owner Q52).
     if (this.kor) {
       this.kor = false;
       this.forgetKor();
-      if (this.scripted(this.item(this.run.id))) this.run.autoRun = 'link';
+      this.view = 'test';
+      if (this.folded) this.fold(false);
+      else this.render();
     }
-    if (this.run?.autoRun && this.canScript && this.scripted(this.item(this.run.id))) {
-      const from = this.run.autoRun;
+    // A script whose *Kör* went to its start address runs once that page has loaded (F-121),
+    // within a minute; an older mark is dropped (B-200).
+    const mark = this.run?.autoRun;
+    if (mark && (typeof mark !== 'object' || Date.now() - mark.at > AUTORUN_MS)) {
+      delete this.run.autoRun;
+      this.save();
+    } else if (mark && this.canScript && this.scripted(this.item(this.run.id))) {
+      const from = mark.from;
       delete this.run.autoRun;
       this.save();
       const go = () => this.win.setTimeout?.(() => this.runScript(from), 600);
@@ -1046,7 +1065,7 @@ export class PlaytestPanel {
     if (!this.scripted(item) || this.script?.state === 'running') return;
     const first = Array.isArray(item.links) && item.links[0]?.[1];
     if (first) {
-      this.run.autoRun = from;
+      this.run.autoRun = { from, at: Date.now() };
       this.go(first);
       return;
     }

@@ -75,7 +75,7 @@ jobs:
             return 1
           }
           vars=()
-          if [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then vars=(--var "CF_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID"); fi
+          if [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "::add-mask::$CLOUDFLARE_ACCOUNT_ID"; vars=(--var "CF_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID"); fi # kept out of the log (B-201)
           # The admin page first: the demo is bound to it. Their addresses (nk-admin-preview and
           # nk-demo-preview.trythis.one) are attached from trythis-infra only (owner's decision
           # 2026-11-30, F-164); a deploy without --domain leaves them as they are.
@@ -99,7 +99,8 @@ jobs:
         if: steps.token.outputs.skip != 'true'
         run: |
           edge=()
-          if [ -n "$TRYTHIS_COUNTRY_BYPASS" ]; then echo "::add-mask::$TRYTHIS_COUNTRY_BYPASS"; edge=(-H "x-trythis-country-bypass: $TRYTHIS_COUNTRY_BYPASS"); fi
+          if [ -n "$TRYTHIS_COUNTRY_BYPASS" ]; then echo "::add-mask::$TRYTHIS_COUNTRY_BYPASS"; edge=(-H "x-trythis-country-bypass: $TRYTHIS_COUNTRY_BYPASS")
+          else echo "::notice::TRYTHIS_COUNTRY_BYPASS is not set; the country rule may stop these checks (B-201)"; fi
           ok=true
           # Wait until both answer with the version just deployed (B-119), up to 3 minutes.
           want=$(node -p "require('./package.json').version")

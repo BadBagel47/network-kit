@@ -1,10 +1,11 @@
 # Makes a tester link for the agent (F-121, owner Q30), sealed with the reader's
-# public key and kept on the branch playtest-reports as <game>-link.txt, so the
+# public key and kept on the branch playtest-reports as <game>.link.txt (preview-<game>.link.txt
+# for the preview; a name no game's reports can have, B-201), so the
 # agent can give the owner a ready link in the chat and nothing readable
 # reaches this public repository. The link lasts a day at most, is marked
 # "Från agenten" under Testarlänkar on the admin page, and can be revoked there.
 # With a test id it is also a start address (owner Q29): it runs that test's script.
-# Open with: node scripts/open-reports.mjs <private-key.pem> <game>-link.txt
+# Open with: node scripts/open-reports.mjs <private-key.pem> <game>.link.txt
 name: Playtest link
 
 on:
@@ -88,7 +89,8 @@ jobs:
           fi
           git checkout -q --orphan fresh-playtest-reports && git rm -rqf . 2>/dev/null || true
           cp "$RUNNER_TEMP/kept/"*.txt . 2>/dev/null || true
-          cp "$RUNNER_TEMP/sealed.txt" "$GAME-link.txt"
+          FILE="$GAME.link.txt"; [ "$WHERE" = preview ] && FILE="preview-$FILE"
+          cp "$RUNNER_TEMP/sealed.txt" "$FILE"
           git add ./*.txt
           git commit -q -m "Sealed Playtest readings (newest per game; this run: a tester link for $GAME) (F-091, F-121)"
           git push -q -f origin HEAD:playtest-reports

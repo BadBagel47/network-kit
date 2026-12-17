@@ -106,7 +106,7 @@ export class AdminStore {
   }
 
   /** Counts a new room for the game (F-098); refuses past the hour's or the visitor's day's limit. */
-  async roomCreated(game, visitor) {
+  async roomCreated(game, visitor, { tester = false } = {}) {
     const now = this.now();
     const hour = new Date(now).toISOString().slice(0, 13);
     const today = day(now);
@@ -122,7 +122,9 @@ export class AdminStore {
     const visitorKey = `ra:${game}:${today}:${who}`;
     const visitorHourKey = `rh:${game}:${hour}:${who}`;
     const [inHour, byVisitor, byVisitorHour] = await Promise.all([this.storage.get(hourKey), this.storage.get(visitorKey), this.storage.get(visitorHourKey)]);
-    if ((inHour ?? 0) >= ROOMS_PER_HOUR || (byVisitor ?? 0) >= ROOMS_PER_VISITOR_DAY || (byVisitorHour ?? 0) >= ROOMS_PER_VISITOR_HOUR) {
+    // A tester link's room (B-160, B-196) skips the per-visitor limits, never the game's hour.
+    const visitorOver = !tester && ((byVisitor ?? 0) >= ROOMS_PER_VISITOR_DAY || (byVisitorHour ?? 0) >= ROOMS_PER_VISITOR_HOUR);
+    if ((inHour ?? 0) >= ROOMS_PER_HOUR || visitorOver) {
       // Shown on the game's card (B-129): one log line an hour is easy to miss.
       const refusedKey = `rr:${game}:${hour}`;
       await this.storage.put(refusedKey, ((await this.storage.get(refusedKey)) ?? 0) + 1);
@@ -133,8 +135,10 @@ export class AdminStore {
       return { ok: false, reason: 'too-many-rooms' };
     }
     await this.storage.put(hourKey, (inHour ?? 0) + 1);
-    await this.storage.put(visitorKey, (byVisitor ?? 0) + 1);
-    await this.storage.put(visitorHourKey, (byVisitorHour ?? 0) + 1);
+    if (!tester) {
+      await this.storage.put(visitorKey, (byVisitor ?? 0) + 1);
+      await this.storage.put(visitorHourKey, (byVisitorHour ?? 0) + 1);
+    }
     // Counts older than two days go (checked once an hour per store instance).
     if (this.roomsCleaned !== hour) {
       this.roomsCleaned = hour;
@@ -408,9 +412,9 @@ export class AdminStore {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/room-created' && request.method === 'POST') {
-      const { game, visitor } = await request.json().catch(() => ({}));
+      const { game, visitor, tester } = await request.json().catch(() => ({}));
       if (typeof game !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(game)) return json({ ok: true });
-      return json(await this.roomCreated(game, String(visitor ?? '')));
+      return json(await this.roomCreated(game, String(visitor ?? ''), { tester: tester === true }));
     }
     if (url.pathname === '/log-add' && request.method === 'POST') {
       // Playtest's own store writes to the owner's log (F-095).

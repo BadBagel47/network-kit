@@ -478,7 +478,7 @@ export class RoomCore {
       case 'hiddenhost': {
         // The host's page is still hidden: a participant whose page shows takes over (F-144).
         const hostPlayer = this.player(s.hostId);
-        const next = hostPlayer?.hidden === true && hostPlayer.status === 'online' && this.visibleSuccessor();
+        const next = this.inGame() && hostPlayer?.hidden === true && hostPlayer.status === 'online' && this.visibleSuccessor();
         if (next) await this.takeOver(next.id);
         break;
       }
@@ -1201,7 +1201,9 @@ export class RoomCore {
     const s = this.state;
     if (o.mode !== 'host' || !o.takeover || !o.handoverWhenHiddenMs) return;
     const hostPlayer = this.player(s.hostId);
-    if (hostPlayer?.hidden === true && hostPlayer.status === 'online' && this.visibleSuccessor()) {
+    // Only while a game runs (B-199): a creator who switches to a chat app to share the
+    // link from the lobby keeps the room.
+    if (this.inGame() && hostPlayer?.hidden === true && hostPlayer.status === 'online' && this.visibleSuccessor()) {
       if (!this.hasTimer('hiddenhost')) this.setTimer('hiddenhost', o.handoverWhenHiddenMs);
     } else {
       this.clearTimer('hiddenhost');
@@ -1493,6 +1495,35 @@ export class RoomCore {
   event(e, id, extra = {}) {
     const text = JSON.stringify({ t: 'ev', e, id, ...extra });
     for (const ws of this.identifiedSockets()) this.deliver(ws, text);
+    this.recordingEvent(e, id);
+  }
+
+  // ---- Playtest Recorder's word (D-126, B-198): the room tells everyone, in both modes
+
+  /** A participant says it records or stopped; the room keeps it and tells the others. */
+  recordingWord(player, d) {
+    const s = this.state;
+    const on = d.on === true;
+    s.recording ??= {};
+    if (on) s.recording[player.id] = { lookback: d.lookback === true };
+    else if (!s.recording[player.id]) return;
+    else delete s.recording[player.id];
+    this.touch();
+    const text = JSON.stringify({ t: 'msg', from: null, d: { __nk: 'recording', on, lookback: d.lookback === true, by: player.id }, at: this.host.now() });
+    for (const id of this.targets('all', player.id)) this.sendTo(id, text);
+  }
+
+  /** Who comes in or back hears who records; who is gone stops recording. */
+  recordingEvent(e, id) {
+    const rec = this.state.recording;
+    if (!rec || !Object.keys(rec).length) return;
+    if (e === 'gone' && rec[id]) {
+      this.recordingWord({ id }, { on: false });
+    } else if (e === 'join' || e === 'back') {
+      for (const [by, r] of Object.entries(rec)) {
+        if (by !== id) this.sendTo(id, JSON.stringify({ t: 'msg', from: null, d: { __nk: 'recording', on: true, lookback: r.lookback, by }, at: this.host.now() }));
+      }
+    }
   }
 
   /**
@@ -1525,6 +1556,11 @@ export class RoomCore {
   async relay(player, msg) {
     const s = this.state;
     const at = this.host.now(); // when it arrived at the room (F-063)
+    // The Recorder's word is the room's, not the game's, in host-run and server-run rooms alike (B-198).
+    if (msg.d && typeof msg.d === 'object' && msg.d.__nk === 'recording') {
+      this.recordingWord(player, msg.d);
+      return;
+    }
     if (this.options.mode === 'server') {
       await this.callRules('onMessage', this.rulesPlayer(player), msg.d, { at });
       return;

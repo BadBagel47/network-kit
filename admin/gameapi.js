@@ -31,12 +31,15 @@ export function gameApi(store, playtest = null) {
      * this hour, or this visitor (an address, IPv6 by /64) too many today.
      */
     async roomCreated(game, visitor, tester = null) {
-      // A room made in a browser with a working Playtest tester link is not counted (B-160, from 0.23).
+      // A room made in a browser with a working Playtest tester link skips only the
+      // per-visitor limits (B-160), up to a cap per link and day (B-196); the game's
+      // own hourly limit still counts it.
+      let asTester = false;
       if (tester && playtest) {
-        const res = await playtest.fetch('https://store/tester-valid', { method: 'POST', body: JSON.stringify({ token: String(tester) }) }).catch(() => null);
-        if ((await res?.json().catch(() => null))?.valid === true) return { ok: true, tester: true };
+        const res = await playtest.fetch('https://store/tester-room', { method: 'POST', body: JSON.stringify({ token: String(tester) }) }).catch(() => null);
+        asTester = (await res?.json().catch(() => null))?.exempt === true;
       }
-      return (await post('/room-created', { game: String(game), visitor: String(visitor ?? '') })).json();
+      return (await post('/room-created', { game: String(game), visitor: String(visitor ?? ''), ...(asTester ? { tester: true } : {}) })).json();
     },
         /** An anonymous connection-quality summary from one of the game's pages (F-052). */
     async measure(game, summary) {

@@ -417,18 +417,29 @@ try {
   const fresh = await agentCtx.newPage();
   fresh.on('pageerror', (e) => errors.push(`agent link: ${e.message}`));
   await fresh.goto(opened.link);
-  await fresh.locator('.nkp').getByText('Does it look right?').waitFor({ timeout: 20_000 });
+  // B-200 (owner Q52): the start address opens the test with Kör skriptet ready; a tap starts it.
+  await fresh.locator('.nkp').getByRole('button', { name: 'Kör skriptet' }).waitFor({ timeout: 20_000 });
+  await fresh.waitForTimeout(1500);
+  assert.equal(await fresh.locator('.nkp.strip').count(), 0, 'a link alone runs nothing');
   assert.ok(!fresh.url().includes('kor') && !fresh.url().includes('nk-tester'), `the address forgets kor and the token: ${fresh.url()}`);
+  await fresh.locator('.nkp').getByRole('button', { name: 'Kör skriptet' }).click();
+  await fresh.locator('.nkp').getByText('Does it look right?').waitFor({ timeout: 20_000 });
   await fresh.locator('.nkp').getByRole('button', { name: 'Ja', exact: true }).click();
   await fresh.locator('.nkp').getByText(/^Skickat: /).waitFor();
-  const byLink = (await (await api('/api/reports?game=testgame')).json()).find((r) => r.testId === 'T-3' && r.script?.from === 'link' && r.at >= linkStart);
-  assert.ok(byLink, 'the script started by the link reported');
+  const byLink = (await (await api('/api/reports?game=testgame')).json()).find((r) => r.testId === 'T-3' && r.tester === 'Från agenten · Chromium' && r.at >= linkStart);
+  assert.ok(byLink, 'the script started from the link\'s test reported');
   assert.equal(byLink.result, 'worked');
   assert.equal(byLink.tester, 'Från agenten · Chromium');
   await fresh.reload();
   await fresh.locator('.nkp').waitFor();
   await fresh.waitForTimeout(1500);
   assert.equal(await fresh.locator('.nkp.strip').count(), 0, 'a reload does not run it again');
+  // B-200: a link with someone else's or a made-up tester token does not sign this browser out.
+  await fresh.goto('about:blank');
+  await fresh.goto(`${url}#nk-tester=pt_madeup.0123456789abcdefghijklmnop`);
+  await fresh.waitForFunction(() => window.ready);
+  await fresh.locator('.nkp').waitFor({ timeout: 10_000 });
+  assert.match(await fresh.locator('.nkp').innerText(), /Från agenten · Chromium/, 'the working link stays');
   await agentCtx.close();
 
   // F-154: the kit's recording notice on a phone: a corner, the text a moment, then a small mark; a tap shows it again.

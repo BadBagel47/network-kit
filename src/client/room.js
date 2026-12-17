@@ -1057,25 +1057,22 @@ export class NetworkRoom {
       if (on) this.recorders.set(this.me, { lookback: note.lookback });
       else this.recorders.delete(this.me);
     }
-    if (this.isHost) return this.send({ ...note, by: this.me });
     return this.send(note);
   }
 
   recordingHeard(from, d) {
-    const id = typeof d.by === 'string' ? d.by : from;
+    // From 0.23 the room itself passes the word on (B-198); `by` is believed only from
+    // the room (from: null), so another participant cannot show or clear it (B-201, REC-2).
+    const id = from === null && typeof d.by === 'string' ? d.by : from;
+    if (!id) return;
     if (d.on) this.recorders.set(id, { lookback: Boolean(d.lookback) });
     else this.recorders.delete(id);
-    // The host passes a player's word on to the others.
-    if (this.isHost && typeof d.by !== 'string' && from !== this.me) this.send({ __nk: 'recording', on: Boolean(d.on), lookback: Boolean(d.lookback), by: from });
     this.recordingChanged();
   }
 
   recordingPeer(event, id) {
+    // The room tells whoever comes in or back who records (B-198); here only the one who left.
     if (event === 'gone' && this.recorders.delete(id)) this.recordingChanged();
-    // The host tells whoever comes in or back who records.
-    if (this.isHost && (event === 'join' || event === 'back') && id !== this.me) {
-      for (const [by, r] of this.recorders) this.send({ __nk: 'recording', on: true, lookback: r.lookback, by }, { to: [id] });
-    }
   }
 
   /** Who records, other than this browser; the game hears it as the event 'recording'. */

@@ -184,24 +184,43 @@ test('F-121, owner Q30: the agent makes a tester link with the read key: a day a
   assert.equal((await ask({ game: 'Bad Name', page: 'https://x.example/' })).status, 400);
   tick(86_400_001);
   assert.equal((await ask({ game: 'demo', page: 'https://nk-demo.example/' })).status, 200, 'a new day');
+  // B-201 (KEY-1): at most 30 a day over every game name together.
+  tick(86_400_001);
+  let made2 = 0;
+  for (let g = 0; g < 4; g += 1) for (let i = 0; i < 10; i += 1) if ((await ask({ game: `g${g}`, page: 'https://x.example/' })).status === 200) made2 += 1;
+  assert.equal(made2, 30, 'thirty a day in all');
 });
 
-test('B-160: a room made with a working tester link is not counted against the visitor\'s limit; Open test and revoked links are', async () => {
-  const { env, call } = setup();
+test('B-160, B-196: a tester link skips the per-visitor room limits, never the game\'s hour, at most 200 rooms a day per link; Open test and revoked links are counted', async () => {
+  const { env, call, tick } = setup();
   const { gameApi } = await import('../../admin/gameapi.js');
-  const { ROOMS_PER_VISITOR_HOUR } = await import('../../admin/store.js');
+  const { ROOMS_PER_VISITOR_HOUR, ROOMS_PER_HOUR } = await import('../../admin/store.js');
+  const { TESTER_ROOMS_PER_DAY } = await import('../../admin/playtest.js');
   const stub = (ns) => ns.get(ns.idFromName('main'));
   const api = gameApi(stub(env.STORE), stub(env.PLAYTEST));
   const cookie = `nk_admin=${await newSession(env)}`;
   const made = await (await call('/api/testers', { method: 'POST', headers: { cookie }, body: JSON.stringify({ game: 'demo', label: 'iPad', hours: 24, page: 'https://demo.example/' }) })).json();
-  for (let i = 0; i < ROOMS_PER_VISITOR_HOUR + 3; i += 1) assert.deepEqual(await api.roomCreated('network-kit-demo', '1.2.3.4', made.token), { ok: true, tester: true });
-  assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4')).ok, true, 'the tester\'s rooms were not counted');
+  for (let i = 0; i < ROOMS_PER_VISITOR_HOUR + 3; i += 1) assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4', made.token)).ok, true);
+  assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4')).ok, true, 'the tester\'s rooms did not count against the visitor');
   for (let i = 1; i < ROOMS_PER_VISITOR_HOUR; i += 1) await api.roomCreated('network-kit-demo', '1.2.3.4');
   assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4')).ok, false, 'without a tester link the limit holds');
   assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4', 'pt_made.up-secret-that-is-long-enough')).ok, false, 'a made-up link is counted');
-  await call(`/api/testers/${made.tester.id}`, { method: 'DELETE', headers: { cookie } });
-  assert.equal((await api.roomCreated('network-kit-demo', '1.2.3.4', made.token)).ok, false, 'a revoked link is counted');
-  assert.equal((await api.roomCreated('network-kit-demo', '5.6.7.8', made.token)).tester, undefined);
+  // B-196: the game's own hour still counts the tester's rooms.
+  let n = ROOMS_PER_VISITOR_HOUR + 3 + ROOMS_PER_VISITOR_HOUR;
+  while (n < ROOMS_PER_HOUR) { assert.equal((await api.roomCreated('network-kit-demo', '9.9.9.9', made.token)).ok, true); n += 1; }
+  assert.equal((await api.roomCreated('network-kit-demo', '9.9.9.9', made.token)).ok, false, 'the game\'s 60 an hour holds for a tester link too');
+  // B-196: at most TESTER_ROOMS_PER_DAY a link and day past the visitor limits (another game, each hour new).
+  const long = await (await call('/api/testers', { method: 'POST', headers: { cookie }, body: JSON.stringify({ game: 'demo', label: 'Mac', hours: 720, page: 'https://demo.example/' }) })).json();
+  let exempt = 0;
+  for (let i = 0; i < TESTER_ROOMS_PER_DAY + 5; i += 1) {
+    const r = await (await stub(env.PLAYTEST).fetch('https://store/tester-room', { method: 'POST', body: JSON.stringify({ token: long.token }) })).json();
+    if (r.exempt) exempt += 1;
+  }
+  assert.equal(exempt, TESTER_ROOMS_PER_DAY, 'a cap per link and day');
+  tick(86_400_001);
+  assert.equal((await (await stub(env.PLAYTEST).fetch('https://store/tester-room', { method: 'POST', body: JSON.stringify({ token: long.token }) })).json()).exempt, true, 'a new day');
+  await call(`/api/testers/${long.tester.id}`, { method: 'DELETE', headers: { cookie } });
+  assert.equal((await (await stub(env.PLAYTEST).fetch('https://store/tester-room', { method: 'POST', body: JSON.stringify({ token: long.token }) })).json()).exempt, false, 'a revoked link is counted');
 });
 
 test('F-110, B-097: every open path refuses a stranger; no room is made without a tester link', async () => {
@@ -290,7 +309,7 @@ test('F-092: Playtest Recorder keeps a session in batches; the owner and the age
 });
 
 test('F-118, B-123, B-127: Open test needs the key of this switch-on and the game\'s page, gives each visitor a share, and is removed in one go', async () => {
-  const { env, call, tick } = setup();
+  const { env, call, tick, store } = setup();
   const cookie = `nk_admin=${await newSession(env)}`;
   const page = { 'content-type': 'text/plain', origin: 'https://bricks.trythis.one', 'cf-connecting-ip': '198.51.100.7' };
   const open = (key, headers = page) => call('/playtest/v1/open', { method: 'POST', headers, body: JSON.stringify({ key }) });
@@ -344,12 +363,16 @@ test('F-118, B-123, B-127: Open test needs the key of this switch-on and the gam
   assert.equal(last, 429);
   assert.equal(sent, 10, 'one visitor sends at most 10 reports a day');
   assert.equal((await send('203.0.113.9')).status, 200, 'another visitor still can');
+  // B-197: the visitors' shares are kept under a salted hash, never the address.
+  const visitorKeys = [...(await store.playtest.storage.list({ prefix: 'ptv:' })).keys()];
+  assert.ok(visitorKeys.length >= 2 && !visitorKeys.some((k) => k.includes('198.51') || k.includes('203.0')), `no address in the keys: ${visitorKeys}`);
 
   // Ta bort allt från Öppet test: the test's reports and recordings, not the tester links'.
   const tester = await (await call('/api/testers', { method: 'POST', headers: { cookie }, body: JSON.stringify({ game: 'bricks', label: 'Ägaren', hours: 24 }) })).json();
   await call('/playtest/v1/report', { method: 'POST', headers: page, body: JSON.stringify({ token: tester.token, report: { result: 'worked', text: 'mine' } }) });
   const removed = await (await call('/api/open-tests/bricks/data', { method: 'DELETE', headers: { cookie } })).json();
   assert.deepEqual(removed, { reports: 11, recordings: 1 });
+  assert.equal((await store.playtest.storage.list({ prefix: 'ptv:bricks:' })).size, 0, 'Ta bort allt also removes the visitors\' shares (B-197)');
   const left = await (await call('/api/reports?game=bricks', { headers: { cookie } })).json();
   assert.deepEqual(left.map((r) => r.text), ['mine']);
 

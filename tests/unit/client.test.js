@@ -571,3 +571,26 @@ test('F-154: the kit\'s recording notice sits in a corner, shows its text a mome
   assert.equal(b.recordingNoticeText, null);
   await c.leave();
 });
+
+test('B-198: in a server-run room the room itself tells the others about a recording, and tells a latecomer; the rules never see the word', async () => {
+  const seen = [];
+  const { world, owner } = await start({ mode: 'server', roles: { player: { seats: 4 } }, rules: { onMessage(room, p, d) { seen.push(d); } } });
+  const a = await join(world, 'A');
+  const heard = [];
+  a.on('recording', (e) => heard.push(e));
+  owner.announceRecording(true, { lookback: true });
+  await until(() => heard.some((e) => e.recording), 2_000);
+  assert.deepEqual(heard.at(-1).by, [owner.me]);
+  assert.equal(heard.at(-1).lookback, true);
+  const b = await join(world, 'B');
+  const late = [];
+  b.on('recording', (e) => late.push(e));
+  await until(() => b.recorders.has(owner.me), 2_000);
+  // B-201 (REC-2): a participant cannot clear another's word by naming it in `by`.
+  a.send({ __nk: 'recording', on: false, by: owner.me });
+  await world.settle();
+  assert.equal(b.recorders.has(owner.me), true, 'a participant cannot clear the owner\'s word');
+  owner.announceRecording(false);
+  await until(() => !b.recorders.has(owner.me), 2_000);
+  assert.deepEqual(seen.filter((d) => d?.__nk === 'recording'), [], 'the rules never see it');
+});
