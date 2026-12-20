@@ -33,6 +33,7 @@ Affects: games that use Playtest and want scripted tests (take 0.23.0 and add `r
 - Fixed (B-199, review D-195, owner Q51): a hidden host hands over only while a game runs, never in the lobby.
 - Changed (B-200, review D-195, owner Q52): a start address opens the test with *Kör skriptet* ready; the tester starts it with a tap, and a start older than a minute is dropped. A tester link in the address that the admin page refuses no longer replaces the browser's working one.
 - Changed (B-201, review D-195): agent tester links are at most 30 a day in all; the workflow keeps them as `<game>.link.txt` (`preview-<game>.link.txt` for the preview); the deploy logs mask the Cloudflare account id and say when the country-rule header is missing; the guide notes how a ban with `banMakesPrivate: false` can be undone by the banned and when to call `room.store`.
+- Changed (B-202, from INFRA): the development and deploy tool wrangler is 4.176.0 (was 4.162.0), which no longer pulls in vulnerable `ws` and `semver`; `npm audit` is clean. Nothing changes for games or in what runs in Workers.
 
 ## 0.22.0 (2026-11-21)
 
