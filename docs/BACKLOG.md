@@ -230,14 +230,27 @@ Prioritized for: Open test is live in 0.19.0 but off by default, so it is safe w
 - C – before recordings pile up: F-130, F-135, B-131, B-132.
 - D – the rest when the code is next touched: D-134, B-136, F-137, F-138, F-139, D-140.
 
-## Proposed runs (2026-11-19, rules v1.14)
+## Proposed runs (2026-12-22, rules v1.18)
 
-Prioritised for: the owner's ideas.
+Prioritised for: safety first, then the host handover, then the admin page's design; B-163 and F-162 after 0.23.0 is published (owner Q42, Q37), unless the owner chooses otherwise.
 
-- **A** – strong model, high level – Playtest Recorder
-  - F-092 – a silent recording mode for matches with friends (answers to the owner's questions approved 2026-11-19)
-- Adaptation punkt 1.1 – web basics (WEB.md) on the admin page, Playtest Remote and the demo: approved by the owner 2026-11-20 (Q19), built on develop (0e5c628), checked in Chromium (taps, Tab, the dropdown arrow); goes out with 0.20.0 (owner Q21).
-- Not runnable here: F-110's WebKit part (no WebKit in the agent's environment).
+- **A** – strong model, high level – rules can remove a participant
+  - B-163 – `room.kick` for the rules and a per-participant share of the room's day, so one participant cannot close a server-run room for everyone
+- **B** – strong model, high level – the best host at a handover (after A)
+  - F-162 part 1 – choose the next host by the game's order, a visible page, few drops and the shortest delay; measured and in the recordings
+- **C** – strong model, medium level – the admin page's Test tab and phones
+  - F-175 – one tab Test: reports, tester links, Open test, recordings
+  - F-177 – the tab in the address and a bottom bar on phones
+  - F-179 – tester links in fewer steps (smaller after F-203: Öppna här exists)
+  - F-178 – new reports marked and counted, filters (waits for the owner's choice)
+- **D** – strong model, medium level – Playtest-rutan on a phone (waits for the owner's choice)
+  - F-183 – Skicka always in reach and the game in view
+- **E** – standard model, medium level – help for the games' developers (waits for the owner's choice)
+  - F-181 – misspelt options reported
+  - F-193 – type definitions and a short guide in each game's copy
+  - F-192 – errors in one shape (an API addition)
+- Later (low): F-190 (in-page confirmations), F-194 (the demo as a showcase).
+- Adaptation to rules v1.18 (SETUP.md) – standard model, medium level.
 
 ## Details
 
