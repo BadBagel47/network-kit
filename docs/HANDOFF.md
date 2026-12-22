@@ -19,6 +19,7 @@ Read this first, then `AGENTS.md` (shared rules reference and project rules) and
 
 ## Decisions
 
+- **Runs after 0.23.0 (2026-12-22, owner "Kör A–C rek efter 0.23.0", Q55, Q56):** once 0.23.0 is published: B-163, then F-162 part 1, then the admin page's Test tab and phones (F-175, F-177, F-179, F-178 with a count of new reports and filters for game and result). Approved: start them right after "Publicera" without asking again.
 - **Testing without new links (2026-12-22, owner Q53 "Rek", Q54 "Kör med rek"):** only the owner's own devices become testers without a link the owner makes, and one device link covers every game, revoked in one place; friends get ordinary tester links or Open test (F-203).
 - **Admin page and geo-kit (2026-12-13, owner Q45–Q48, "rek"):** the admin page gets one tab *Test* (reports, tester links, Open test, recordings; F-175), a tester link can be shown and shared again (F-179), and phones get a bottom bar Spel · Test · Länkar · Förbrukning · Mer (F-177 b); geo-kit's test page moves to its own address under trythis.one (D-168).
 - **Origin (2026-11-13):** planned in the Bricks backlog as F-007 (shared room server); moved to its own repository by the owner on 2026-11-15.

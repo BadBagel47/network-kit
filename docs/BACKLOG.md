@@ -232,7 +232,7 @@ Prioritized for: Open test is live in 0.19.0 but off by default, so it is safe w
 
 ## Proposed runs (2026-12-22, rules v1.18)
 
-Prioritised for: safety first, then the host handover, then the admin page's design; B-163 and F-162 after 0.23.0 is published (owner Q42, Q37), unless the owner chooses otherwise.
+Prioritised for: safety first, then the host handover, then the admin page's design. Owner 2026-12-22: "Kör A–C rek efter 0.23.0" (Q55: after 0.23.0 is published; Q56 rek: a count on the Test tab for reports since last looked, filters for game and result). A–C start when 0.23.0 is published; D (Q57) and E (Q58) wait for answers.
 
 - **A** – strong model, high level – rules can remove a participant
   - B-163 – `room.kick` for the rules and a per-participant share of the room's day, so one participant cannot close a server-run room for everyone
@@ -242,7 +242,7 @@ Prioritised for: safety first, then the host handover, then the admin page's des
   - F-175 – one tab Test: reports, tester links, Open test, recordings
   - F-177 – the tab in the address and a bottom bar on phones
   - F-179 – tester links in fewer steps (smaller after F-203: Öppna här exists)
-  - F-178 – new reports marked and counted, filters (waits for the owner's choice)
+  - F-178 – new reports marked and counted, filters (owner Q56 rek)
 - **D** – strong model, medium level – Playtest-rutan on a phone (waits for the owner's choice)
   - F-183 – Skicka always in reach and the game in view
 - **E** – standard model, medium level – help for the games' developers (waits for the owner's choice)
