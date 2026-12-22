@@ -1053,7 +1053,7 @@ load().catch((e) => {
 function testerItem(t, old) {
   const item = el('div', { class: `item${old ? ' old' : ''}` });
   const info = el('div');
-  info.append(el('span', { class: 'title' }, `${t.game}${t.label ? ` · ${t.label}` : ''}`));
+  info.append(el('span', { class: 'title' }, `${t.all ? 'Alla spel' : t.game}${t.label ? ` · ${t.label}` : ''}`));
   const used = t.lastUsed ? ` · senast använd ${dayTime(t.lastUsed)}` : ' · inte använd än';
   const state = t.state === 'revoked' ? `Återkallad ${dayTime(t.revoked)}` : t.state === 'expired' ? `Gick ut ${dayTime(t.expires)}` : `Gäller till ${dayTime(t.expires)}`;
   info.append(el('span', { class: 'sub' }, state + used));
@@ -1080,6 +1080,94 @@ async function loadTesters() {
   $('testers-old').replaceChildren(...old.map((t) => testerItem(t, true)));
   $('old-tester-count').textContent = `(${old.length}, visas i 14 dagar)`;
   $('old-testers').hidden = !old.length;
+  showDeviceTester(active);
+}
+
+/*
+ * This device as a tester in every game (F-203, owner Q53, Q54): one link, kept in this
+ * browser's admin page (whoever can use it is signed in already), opened once per game
+ * with *Öppna här*. It lasts while it is used; *Återkalla* in the list ends it everywhere.
+ */
+const DEVICE_KEY = 'nk-admin:device-tester';
+const deviceToken = () => {
+  try {
+    return localStorage.getItem(DEVICE_KEY) || '';
+  } catch {
+    return '';
+  }
+};
+const deviceName = () => {
+  const ua = navigator.userAgent;
+  if (/iPad|Macintosh/.test(ua) && navigator.maxTouchPoints > 1) return 'iPad';
+  if (/iPhone/.test(ua)) return 'iPhone';
+  if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'Android-telefon' : 'Android-platta';
+  if (/Mac/.test(ua)) return 'Mac';
+  if (/Windows/.test(ua)) return 'Windows';
+  return 'Den här enheten';
+};
+function deviceGames() {
+  const names = new Set(data ? gameNames() : []);
+  try {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(PAGE_KEY)) names.add(key.slice(PAGE_KEY.length));
+    }
+  } catch {
+    // no storage: the admin page's own list only
+  }
+  return [...names].filter((n) => /^[a-z0-9][a-z0-9-]{0,62}$/.test(n)).sort();
+}
+function showDeviceTester(active) {
+  const box = $('device-tester');
+  const token = deviceToken();
+  const id = token.slice(3).split('.')[0];
+  const mine = token && active.find((t) => t.all && t.id === id);
+  if (token && !mine) {
+    try {
+      localStorage.removeItem(DEVICE_KEY); // revoked or ended: this device makes a new one
+    } catch {
+      // nothing kept
+    }
+  }
+  if (!mine) {
+    const make = el('button', { type: 'button', class: 'primary' }, 'Gör den här enheten till testare i alla spel');
+    make.addEventListener('click', async () => {
+      make.disabled = true;
+      const res = await fetch('/api/testers', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ all: true, label: deviceName() }) });
+      if (!res.ok) {
+        make.disabled = false;
+        make.textContent = `Gick inte (${res.status}), försök igen`;
+        return;
+      }
+      try {
+        localStorage.setItem(DEVICE_KEY, (await res.json()).token);
+      } catch {
+        make.textContent = 'Webbläsaren sparar inget här; använd en vanlig testarlänk';
+        return;
+      }
+      loadTesters();
+    });
+    box.replaceChildren(make, el('p', { class: 'muted small' }, 'Gäller så länge enheten används (90 dagar efter senaste användning). Öppna sedan varje spel en gång härifrån.'));
+    return;
+  }
+  const rows = deviceGames().map((game) => {
+    const page = pageOf(game);
+    const item = el('div', { class: 'item' });
+    const info = el('div');
+    info.append(el('span', { class: 'title' }, game), el('span', { class: 'sub' }, page || 'Spelets adress saknas: skapa en testarlänk för spelet en gång så sparas den'));
+    item.append(info);
+    if (page) {
+      const open = el('button', { type: 'button' }, 'Öppna här');
+      open.addEventListener('click', () => window.open(`${page.split('#')[0]}#nk-tester=${token}.${game}`, '_blank', 'noopener'));
+      item.append(open);
+    }
+    return item;
+  });
+  box.replaceChildren(
+    el('p', { class: 'muted small' }, `Den här enheten (${mine.label || 'utan namn'}) är testare i alla spel. Öppna ett spel en gång härifrån, sedan känner spelet igen enheten.`),
+    el('div', { class: 'list' }),
+  );
+  box.lastChild.append(...rows);
 }
 
 $('new-tester').game.addEventListener('change', () => {

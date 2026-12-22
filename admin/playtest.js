@@ -4,7 +4,8 @@
 // developing agent reads them sealed through a workflow.
 //
 // Keys in the store's storage:
-//   tst:<id>              a tester link (the secret only as a hash)
+//   tst:<id>              a tester link (the secret only as a hash); game '*' with all: true is a
+//                         device link for every game (F-203), its token carries the game: pt_<id>.<secret>.<game>
 //   rep:<time>-<id>       a report
 //   rix:<time>-<id>       its small index entry (F-130): id, game, test, result, time, keep, open, pictures;
 //                         lists, Behåll and cleaning read these, never the reports' bodies
@@ -47,6 +48,9 @@ export const AGENT_ALL_PER_DAY = 30;
 export const TESTER_ROOMS_PER_DAY = 200;
 export const AGENT_LABEL = 'Från agenten';
 const TESTER_MAX_HOURS = 90 * 24;
+// A device link (F-203, owner Q53, Q54): the owner's own device, every game, and it lasts
+// while it is used: each use moves its end to DEVICE_IDLE_MS ahead.
+export const DEVICE_IDLE_MS = 90 * 86_400_000;
 const TESTER_KEEP_MS = 14 * 86_400_000; // links no longer active stay listed this long
 const UNUSED_IMAGE_MS = 86_400_000; // a picture no report points to is deleted after a day
 const PER_DAY = { report: 200, image: 100, chunk: 1500 }; // per tester link and UTC day
@@ -150,7 +154,8 @@ export class Playtest {
 
   // ---- tester links
 
-  async createTester({ game, label, hours, page, agent = false }) {
+  async createTester({ game, label, hours, page, agent = false, all = false }) {
+    if (all === true && !agent) return this.createDeviceTester({ label });
     if (!validGame(game)) return { error: 'bad-game' };
     const id = b64url(crypto.getRandomValues(new Uint8Array(6)));
     const secret = b64url(crypto.getRandomValues(new Uint8Array(24)));
@@ -162,6 +167,21 @@ export class Playtest {
     };
     await this.storage.put(`tst:${id}`, tester);
     await this.log(game, `Testarlänk skapad${tester.label ? ` till ${tester.label}` : ''} för ${game}`, 'link');
+    const { hash, ...shown } = tester;
+    return { token: `${TESTER_PREFIX}${id}.${secret}`, tester: shown };
+  }
+
+  /** A device link for every game (F-203): made on the admin page only, never by the agent. */
+  async createDeviceTester({ label }) {
+    const id = b64url(crypto.getRandomValues(new Uint8Array(6)));
+    const secret = b64url(crypto.getRandomValues(new Uint8Array(24)));
+    const now = this.now();
+    const tester = {
+      id, game: '*', all: true, label: text(label, 40), page: '', hash: await hashText(secret),
+      created: now, expires: now + DEVICE_IDLE_MS, revoked: null, lastUsed: null,
+    };
+    await this.storage.put(`tst:${id}`, tester);
+    await this.log(null, `Testarlänk för alla spel skapad${tester.label ? ` till ${tester.label}` : ''}`, 'link');
     const { hash, ...shown } = tester;
     return { token: `${TESTER_PREFIX}${id}.${secret}`, tester: shown };
   }
@@ -206,7 +226,7 @@ export class Playtest {
     if (!t || t.revoked) return;
     t.revoked = this.now();
     await this.storage.put(`tst:${id}`, t);
-    await this.log(t.game, `Testarlänk${t.label ? ` till ${t.label}` : ''} återkallad (${t.game})`, 'link');
+    await this.log(t.all ? null : t.game, `Testarlänk${t.label ? ` till ${t.label}` : ''} återkallad (${t.all ? 'alla spel' : t.game})`, 'link');
   }
 
   // ---- Open test (F-118)
@@ -323,12 +343,21 @@ export class Playtest {
       return { id: `open-${game}`, game, label: 'Öppet test', open: true, expires: o.until };
     }
     if (!raw.startsWith(TESTER_PREFIX)) return null;
-    const [id, secret] = raw.slice(TESTER_PREFIX.length).split('.');
+    const [id, secret, game] = raw.slice(TESTER_PREFIX.length).split('.');
     if (!id || !secret || id.length > 20) return null;
     const t = await this.storage.get(`tst:${id}`);
     if (!t || t.revoked || t.expires <= this.now()) return null;
     if ((await hashText(secret)) !== t.hash) return null;
-    return t;
+    if (!t.all) return t; // a game's own link: anything after the secret is ignored
+    // A device link (F-203): the game comes with the token, and each use keeps it going,
+    // written at most once an hour.
+    if (!validGame(game)) return null;
+    if (this.now() - (t.lastUsed ?? 0) > 3_600_000) {
+      t.lastUsed = this.now();
+      t.expires = Math.max(t.expires, this.now() + DEVICE_IDLE_MS);
+      await this.storage.put(`tst:${id}`, t);
+    }
+    return { ...t, game };
   }
 
   /** A visitor's address as a salted hash for today (B-197); the salt stays in the store. */
@@ -357,7 +386,7 @@ export class Playtest {
     }
     n[kind] += 1;
     await this.storage.put(key, n);
-    if (!tester.open && this.now() - (tester.lastUsed ?? 0) > 3_600_000) {
+    if (!tester.open && !tester.all && this.now() - (tester.lastUsed ?? 0) > 3_600_000) {
       tester.lastUsed = this.now();
       await this.storage.put(`tst:${tester.id}`, tester);
     }
@@ -389,7 +418,7 @@ export class Playtest {
     const id = b64url(crypto.getRandomValues(new Uint8Array(6)));
     const secret = b64url(crypto.getRandomValues(new Uint8Array(24)));
     const expires = Math.min(t.expires, this.now() + UPLOAD_KEY_MS);
-    await this.storage.put(`ptu:${id}`, { id, tester: t.id, hash: await hashText(secret), expires });
+    await this.storage.put(`ptu:${id}`, { id, tester: t.id, game: t.game, hash: await hashText(secret), expires });
     return { key: `${UPLOAD_PREFIX}${id}.${secret}`, expires };
   }
 
@@ -402,7 +431,8 @@ export class Playtest {
     const u = await this.storage.get(`ptu:${id}`);
     if (!u || u.expires <= this.now() || (await hashText(secret)) !== u.hash) return null;
     const t = await this.storage.get(`tst:${u.tester}`);
-    return t && !t.revoked && t.expires > this.now() ? t : null;
+    if (!t || t.revoked || t.expires <= this.now()) return null;
+    return t.all ? (validGame(u.game) ? { ...t, game: u.game } : null) : t; // a device link's game (F-203)
   }
 
   async addImage(token, type, bytes, ctx = {}) {

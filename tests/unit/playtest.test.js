@@ -384,3 +384,48 @@ test('F-118, B-123, B-127: Open test needs the key of this switch-on and the gam
   assert.notEqual(again.key, set.key);
   assert.equal((await open(set.key)).status, 404, 'the old addresses are useless');
 });
+
+test('F-203, owner Q53, Q54: a device link is a tester in every game, lasts while used, and ends everywhere at once', async () => {
+  const { env, call, tick, store } = setup();
+  const { DEVICE_IDLE_MS } = await import('../../admin/playtest.js');
+  const cookie = `nk_admin=${await newSession(env)}`;
+  const make = (body) => call('/api/testers', { method: 'POST', headers: { cookie }, body: JSON.stringify(body) });
+  const made = await (await make({ all: true, label: 'iPhone' })).json();
+  assert.equal(made.tester.all, true);
+  assert.equal(made.tester.game, '*');
+  assert.equal(made.tester.expires - made.tester.created, DEVICE_IDLE_MS);
+  const check = async (token) => call('/playtest/v1/check', post({ token }));
+  assert.equal((await check(made.token)).status, 401, 'without a game the device link says nothing');
+  assert.equal((await check(`${made.token}.Bad`)).status, 401, 'a bad game name');
+  assert.equal((await (await check(`${made.token}.bricks`)).json()).game, 'bricks');
+  assert.equal((await (await check(`${made.token}.critical`)).json()).game, 'critical', 'the same device in another game');
+  // Reports land on the game the token names, and the stored link keeps '*'.
+  const sent = await call('/playtest/v1/report', post({ token: `${made.token}.buzzy`, report: { testId: 't1', title: 'T', result: 'pass' } }));
+  assert.equal(sent.status, 200);
+  const read = await (await call('/playtest/v1/read?game=buzzy&since=0', { headers: { 'x-playtest-key': 'read-key' } })).json();
+  assert.ok(read.some((r) => r.game === 'buzzy' && r.tester === 'iPhone'));
+  assert.equal((await store.playtest.storage.get(`tst:${made.tester.id}`)).game, '*');
+  // Playtest Remote's upload key keeps the game.
+  const up = await (await call('/playtest/v1/upload-key', post({ token: `${made.token}.buzzy` }))).json();
+  const pic = await (await call('/playtest/v1/image', { method: 'POST', headers: { 'content-type': 'image/jpeg', 'x-playtest-token': up.key }, body: new Uint8Array([0xff, 0xd8, 0xff, 1]) })).json();
+  assert.equal((await store.playtest.storage.get(`img:${pic.id}`)).game, 'buzzy');
+  // A game's own link ignores a game added to its token.
+  const own = await (await make({ game: 'bricks', hours: 24, page: 'https://bricks.example/' })).json();
+  assert.equal((await (await check(`${own.token}.critical`)).json()).game, 'bricks');
+  // Used, it keeps going; unused for 90 days, it ends.
+  tick(DEVICE_IDLE_MS - 86_400_000);
+  assert.equal((await check(`${made.token}.bricks`)).status, 200, 'used the day before it would end');
+  tick(DEVICE_IDLE_MS - 86_400_000);
+  assert.equal((await check(`${made.token}.bricks`)).status, 200, 'still going: each use moves the end');
+  tick(DEVICE_IDLE_MS + 1);
+  assert.equal((await check(`${made.token}.bricks`)).status, 401, 'unused for 90 days');
+  // Revoked once, it ends in every game.
+  const again = await (await make({ all: true, label: 'iPad' })).json();
+  assert.equal((await check(`${again.token}.bricks`)).status, 200);
+  await call(`/api/testers/${again.tester.id}`, { method: 'DELETE', headers: { cookie } });
+  assert.equal((await check(`${again.token}.bricks`)).status, 401);
+  assert.equal((await check(`${again.token}.critical`)).status, 401);
+  // The agent's key never makes one.
+  const agent = await call('/playtest/v1/tester', { method: 'POST', headers: { 'x-playtest-key': 'read-key', 'content-type': 'application/json' }, body: JSON.stringify({ all: true, game: 'demo', page: 'https://nk-demo.example/' }) });
+  assert.equal((await agent.json()).tester.game, 'demo');
+});

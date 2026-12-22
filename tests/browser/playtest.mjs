@@ -442,6 +442,38 @@ try {
   assert.match(await fresh.locator('.nkp').innerText(), /Från agenten · Chromium/, 'the working link stays');
   await agentCtx.close();
 
+  // F-203: the admin page makes this device a tester in every game, and *Öppna här* opens a game with it.
+  const deviceCtx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+  await deviceCtx.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=').slice(1).join('='), url: A }]);
+  const adminPage = await deviceCtx.newPage();
+  adminPage.on('pageerror', (e) => errors.push(`admin: ${e.message}`));
+  await adminPage.goto(`${A}/`);
+  await adminPage.evaluate((page) => localStorage.setItem('nk-admin:page:testgame', page), url);
+  await adminPage.reload();
+  await adminPage.click('[data-tab=lankar]');
+  await adminPage.getByRole('button', { name: 'Gör den här enheten till testare i alla spel' }).click();
+  const row = adminPage.locator('#device-tester .item', { hasText: 'testgame' });
+  await row.waitFor();
+  if (process.env.SHOTS) await adminPage.screenshot({ path: `${process.env.SHOTS}/device-tester.png` });
+  const [opened2] = await Promise.all([deviceCtx.waitForEvent('page'), row.getByRole('button', { name: 'Öppna här' }).click()]);
+  opened2.on('pageerror', (e) => errors.push(`device: ${e.message}`));
+  await opened2.waitForFunction(() => window.ready);
+  await opened2.locator('.nkp').waitFor({ timeout: 10_000 });
+  assert.match(await opened2.locator('.nkp').innerText(), / · testgame/, 'the device is a tester in the game it opened');
+  await opened2.goto('about:blank');
+  await opened2.goto(url);
+  await opened2.waitForFunction(() => window.ready);
+  await opened2.locator('.nkp').waitFor({ timeout: 10_000 });
+  // Revoked on the admin page, the device asks for a new one.
+  const listed2 = await (await api('/api/testers')).json();
+  const device = listed2.find((t) => t.all);
+  assert.ok(device, 'listed under Testarlänkar');
+  await api(`/api/testers/${device.id}`, { method: 'DELETE' });
+  await adminPage.reload();
+  await adminPage.click('[data-tab=lankar]');
+  await adminPage.getByRole('button', { name: 'Gör den här enheten till testare i alla spel' }).waitFor();
+  await deviceCtx.close();
+
   // F-154: the kit's recording notice on a phone: a corner, the text a moment, then a small mark; a tap shows it again.
   for (const corner of [true, 'bottom-left']) {
     const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 700 } });
